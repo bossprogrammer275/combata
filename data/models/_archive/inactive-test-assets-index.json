@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "purpose": "Models removed from the compact engine test map. Files are moved, not deleted.",
+  "compatibility": "Models referenced by city-a.json and new-map.json remain in data/models/assets.",
+  "restore": "Move an archivedPath back to its originalPath to restore an archived asset.",
+  "modelCount": 27,
+  "fileCount": 119,
+  "models": [
+    {
+      "originalPath": "data/models/assets/buildings/car_workshop.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/buildings/car_workshop.glb"
+    },
+    {
+      "originalPath": "data/models/assets/buildings/low_poly_-_industrial_warehouse.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/buildings/low_poly_-_industrial_warehouse.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/bridge_road_lowpoly.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/bridge_road_lowpoly.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/fence_concrete-_15mb.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/fence_concrete-_15mb.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/freeway_streetlight_1/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/freeway_streetlight_1/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/others/game-ready_modular_metal_guardrail.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/game-ready_modular_metal_guardrail.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/ladder (1).glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/ladder (1).glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/ladder.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/ladder.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/low_poly_shrub.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/low_poly_shrub.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/low_poly_tree.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/low_poly_tree.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/modular_bridge__low_poly__game_ready_/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/modular_bridge__low_poly__game_ready_/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/others/plastic_chair.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/plastic_chair.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/plastic_container.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/plastic_container.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/psx_-_vending_machine.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/psx_-_vending_machine.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/traffic_lights/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/traffic_lights/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/others/water_dispenser.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/water_dispenser.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/water_tank.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/water_tank.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/wheelbarrow.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/wheelbarrow.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/wooden_fence.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/wooden_fence.glb"
+    },
+    {
+      "originalPath": "data/models/assets/others/wooden_ladder.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/others/wooden_ladder.glb"
+    },
+    {
+      "originalPath": "data/models/assets/road.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/road.glb"
+    },
+    {
+      "originalPath": "data/models/assets/roads/concrete_block_low_poly.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/concrete_block_low_poly.glb"
+    },
+    {
+      "originalPath": "data/models/assets/roads/road_block/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/road_block/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/roads/road_pack/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/road_pack/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/roads/sidewalks/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/sidewalks/scene.gltf"
+    },
+    {
+      "originalPath": "data/models/assets/roads/speed_bump.glb",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/speed_bump.glb"
+    },
+    {
+      "originalPath": "data/models/assets/roads/street_road/scene.gltf",
+      "archivedPath": "data/models/_archive/inactive-test-assets/assets/roads/street_road/scene.gltf"
+    }
+  ]
+}

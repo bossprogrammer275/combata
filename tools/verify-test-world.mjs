@@ -10,20 +10,30 @@ const mainSource = await readFile('js/main.js', 'utf8');
 const vehicleSource = await readFile('js/vehicles.js', 'utf8');
 const civilianSource = await readFile('js/civilians.js', 'utf8');
 
-const sourceAssets = globSync('data/models/assets/**/*.{glb,gltf}', { nodir: true })
-  .map(path => path.replace(/\\/g, '/').replace(/^data\/models\/assets\//, ''))
-  .sort();
+const sourceAssets = new Set(globSync('data/models/assets/**/*.{glb,gltf}', { nodir: true })
+  .map(path => path.replace(/\\/g, '/').replace(/^data\\/models\\/assets\\//, '')));
+const expectedAssets = [
+  'ilorin_innovation_hub.glb',
+  'low_poly_street_light.glb',
+  'others/concrete_road_barrier_photoscanned/scene.gltf',
+  'others/fence_-_11mb.glb',
+  'others/stair.glb',
+  'others/low_poly_plastic_crates.glb',
+  'others/wooden_bench.glb',
+  'tree_low-poly.glb',
+].sort();
 const placedAssets = (map.glbAssets || [])
-  .map(asset => String(asset.url || '').replace(/^\.\/data\/models\/assets\//, ''))
+  .map(asset => String(asset.url || '').replace(/^\\.\\/data\\/models\\/assets\\//, ''))
   .sort();
 
-assert.equal(sourceAssets.length, 61, 'Repository asset inventory changed; update the test map inventory intentionally.');
-assert.equal(placedAssets.length, sourceAssets.length, 'Every model asset must be placed exactly once.');
+assert.equal(placedAssets.length, expectedAssets.length, 'Compact test map must load only its curated model set.');
 assert.equal(new Set(placedAssets).size, placedAssets.length, 'A model asset appears more than once in test.json.');
-assert.deepEqual(placedAssets, sourceAssets, 'Test map must include every source GLB/glTF asset and no unknown path.');
-
+assert.deepEqual(placedAssets, expectedAssets, 'Test map model set changed; update the curated inventory intentionally.');
+for (const asset of expectedAssets) {
+  assert.ok(sourceAssets.has(asset), 'Required test asset is missing from data/models/assets: ' + asset);
+}
 assert.equal(map.id, 'test');
-assert.equal(map.testWorld?.expectedAssetCount, 61, 'Runtime must verify all 61 authored model placements.');
+assert.equal(map.testWorld?.expectedAssetCount, 8, 'Runtime must verify the eight curated model placements.');
 assert.equal(map.bounds, 125, 'The test block must stay within a 250m square.');
 assert.equal(map.ground?.size, 250, 'Ground footprint must be 250m across.');
 const placementKeys = map.glbAssets.map(asset => asset.x + ',' + asset.z);
@@ -34,14 +44,15 @@ assert.equal(map.streaming?.assetConcurrency, 1, 'Test world uses one-asset load
 assert.equal(map.disableAutoSpawns, true, 'Ambient combat spawns must not contaminate the interaction test.');
 assert.equal(map.disableHostiles, true, 'The test world must not auto-spawn hostiles.');
 
-assert.equal(map.npcLimit, 4);
-assert.equal(map.npcSpawns?.length, 4, 'Four authored NPC roles should spawn initially.');
+assert.equal(map.npcLimit, 1);
+assert.equal(map.npcSpawns?.length, 1, 'One NPC should spawn in the compact test world.');
 assert.deepEqual(
   [...new Set(map.npcSpawns.map(spawn => spawn.profile))].sort(),
-  ['aggressive', 'civilian', 'police', 'worker'],
+  ['civilian'],
 );
-assert.equal(map.trafficVehicles?.length, 4, 'Traffic loop should contain four authored vehicles.');
-assert.equal(map.vehicles?.length, 4, 'The four test vehicles should be parked and enterable.');
+assert.equal(map.trafficVehicles?.length, 0, 'Traffic is disabled in the compact engine test world.');
+assert.equal(map.vehicles?.length, 1, 'Only the Bugatti should be loaded as the test vehicle.');
+assert.equal(map.vehicles?.[0]?.kind, 'bugatti');
 assert.ok(map.roads?.length >= 5, 'Street network needs intersections and ramp connections.');
 
 const rampRoads = map.roads.filter(road => /ramp/i.test(road.name || ''));
@@ -111,8 +122,8 @@ assert.match(vehicleSource, /this\._trafficVehicles\.push\(vehicle\)/);
 assert.match(civilianSource, /authoredSpawns/);
 assert.match(civilianSource, /spawnAt\(selected, spawn\.profile/);
 
-console.log('[TestWorld] PASS — all 61 unique GLB/glTF assets are placed once.');
+console.log('[TestWorld] PASS — eight curated GLB/glTF test assets are placed once.');
 console.log('[TestWorld] PASS — streaming disabled; 1-model decode concurrency.');
-console.log('[TestWorld] PASS — 4 NPC roles, 4 parked vehicles, 4 looping traffic vehicles.');
+console.log('[TestWorld] PASS — one NPC and one Bugatti; background traffic disabled.');
 console.log('[TestWorld] PASS — hills, ramp profiles, traversal height tests, sand, rocks and non-colliding foliage.');
 console.log('[TestWorld] PASS — live global model sizing metadata is wired to runtime loading.');

@@ -126,11 +126,17 @@ class Game {
       if (m && msg) m.textContent = msg;
     };
     setLoad(0.05, 'INITIALIZING…');
-    // Cache car files and their GLTF dependencies in a service worker so
-    // returning sessions do not download the models and textures again.
-    void prefetchPersistent(Object.values(CAR_MODELS).map(model => model.url));
-    // Pre-fetch scene data in parallel with renderer warmup.
+    // Fetch the scene first, then persist only vehicle assets this scene actually uses.
+    // Do not preload every garage option on low-memory devices.
     this._sceneFetch = fetch(SCENE_URL).then(r => r.json()).then(data => {
+      const activeKinds = new Set([
+        ...(data?.vehicles || []).map(vehicle => vehicle.kind),
+        ...(data?.trafficVehicles || []).map(vehicle => vehicle.kind),
+      ]);
+      const activeUrls = [...activeKinds]
+        .map(kind => CAR_MODELS[kind]?.url)
+        .filter(Boolean);
+      if (activeUrls.length) void prefetchPersistent(activeUrls);
       return data;
     }).catch(() => null);
     requestAnimationFrame(() => requestAnimationFrame(() => {
