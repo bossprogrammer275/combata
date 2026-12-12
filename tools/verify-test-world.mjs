@@ -11,7 +11,7 @@ const vehicleSource = await readFile('js/vehicles.js', 'utf8');
 const civilianSource = await readFile('js/civilians.js', 'utf8');
 
 const sourceAssets = new Set(globSync('data/models/assets/**/*.{glb,gltf}', { nodir: true })
-  .map(path => path.replace(/\\/g, '/').replace(/^data\\/models\\/assets\\//, '')));
+  .map(path => path.replace(/\\/g, '/').replace(/^data\/models\/assets\//, '')));
 const expectedAssets = [
   'ilorin_innovation_hub.glb',
   'low_poly_street_light.glb',
@@ -23,7 +23,7 @@ const expectedAssets = [
   'tree_low-poly.glb',
 ].sort();
 const placedAssets = (map.glbAssets || [])
-  .map(asset => String(asset.url || '').replace(/^\\.\\/data\\/models\\/assets\\//, ''))
+  .map(asset => String(asset.url || '').replace(/^\.\/data\/models\/assets\//, ''))
   .sort();
 
 assert.equal(placedAssets.length, expectedAssets.length, 'Compact test map must load only its curated model set.');
