@@ -8,7 +8,7 @@
     "test": "sh tests/run-all.sh",
     "calibrate:props": "node tools/calibrate-prop.mjs ../../assets/others/wooden_bench.glb calibration/wooden_bench.calib.json --hint wooden_bench && node tools/calibrate-prop.mjs ../../assets/others/stair.glb calibration/stair.calib.json --hint stair && node tools/calibrate-prop.mjs ../../assets/others/hedge.glb calibration/hedge.calib.json --hint hedge && node tools/calibrate-prop.mjs ../../assets/others/fence_-_11mb.glb calibration/fence.calib.json --hint fence --scale 0.428571",
     "calibrate:weapon": "node tools/calibrate-weapon.mjs . models/low-poly_axl-47.glb calibration/ak47.calib.json --length 0.869 --id ak47",
-    "analyze:clips": "node tools/analyze-clips.mjs npc_core_001 calibration/clip-calibration.json",
+    "analyze:clips": "node tools/analyze-clips.mjs . calibration/clip-calibration.json",
     "report": "node tools/calibration-report.mjs calibration CALIBRATION_REPORT.md"
   },
   "devDependencies": {
