@@ -21,7 +21,9 @@ export class PropInstance {
   constructor(calib, position = new THREE.Vector3(), yaw = 0) { this.calib = calib; this.position = position.clone(); this.yaw = yaw; this.type = calib.type; }
   toWorld(p) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return new THREE.Vector3(p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c).add(this.position); }
   dirToWorld(d) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [d[0] * c + d[1] * s, -d[0] * s + d[1] * c]; }
-  get floorY() { return this.position.y; }
+  // Calibration floorY is the measured local Y of the lowest source vertex.
+  // World asset placement raises the model origin by the inverse of that offset.
+  get floorY() { return this.position.y + (Number(this.calib.floorY) || 0); }
 }
 
 /**

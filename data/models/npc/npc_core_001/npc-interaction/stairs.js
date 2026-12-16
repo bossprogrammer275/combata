@@ -7,7 +7,7 @@ import { measureSit } from './seat.js';
 /** Build a world-space flight from a calibration entry. `xf` = {position:Vector3, yaw:number, scale:1} of the placed prop (calibration is already in metres). */
 export function makeFlight(calibFlight, floorY = 0, xf = { position: new THREE.Vector3(), yaw: 0 }) {
   const toW = p => rotY(new THREE.Vector3(p[0], 0, p[2]), xf.yaw).add(xf.position).setY(floorY + p[1]);
-  const treads = calibFlight.treads.map(t => ({ y: floorY + xf.position.y + t.y, center: toW([t.center[0], t.y, t.center[2]]), min: toW(t.min).setY(0), max: toW(t.max).setY(0) }));
+  const treads = calibFlight.treads.map(t => ({ y: floorY + t.y, center: toW([t.center[0], t.y, t.center[2]]), min: toW(t.min).setY(0), max: toW(t.max).setY(0) }));
   // landing-style extra tread beyond the end so the last step has somewhere to go
   const d3 = rotY(new THREE.Vector3(calibFlight.dir[0], 0, calibFlight.dir[1]), xf.yaw).normalize();
   const f = { dir: d3, rise: calibFlight.rise, run: calibFlight.run, width: calibFlight.width, treads, n: treads.length };
