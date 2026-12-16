@@ -1,6 +1,6 @@
 // Weapons: procedural viewmodels, firing, ADS, recoil, reload, tracers.
 import * as THREE from 'three';
-import { makeMetalTexture, makeCamoTexture, makeFlashSprite } from './textures.js';
+import { makeFlashSprite } from './textures.js';
 
 const V = () => new THREE.Vector3();
 
@@ -18,89 +18,103 @@ export class WeaponSystem {
     this.defs = this.buildDefs();
     this.current = 0;
     this.projectiles = [];
+    this.mesh = null;
+    this.muzzle = null;
+    this.flash = null;
+    this._game = null;
+    this.loadingWeapon = null;
+    this.ready = null;
     this.equip(0, true);
   }
 
   buildDefs() {
-    return [
-      {
-        id: 'rifle', name: 'AR-77 VANGUARD', mode: 'FULL AUTO', auto: true, type: 'hitscan',
-        rpm: 720, damage: 26, headMult: 2.4, mag: 30, reserve: 240, reloadTime: 1.05,
-        spreadHip: 0.028, spreadAds: 0.0035, kick: 0.016, range: 120, zoomFov: 48,
-        tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.145, 0.1), buildMesh: () => buildRifle(),
-      },
-      {
-        id: 'pistol', name: 'P9 SIDEARM', mode: 'SEMI AUTO', auto: false, type: 'hitscan',
-        rpm: 380, damage: 34, headMult: 2.3, mag: 15, reserve: 120, reloadTime: 0.75,
-        spreadHip: 0.02, spreadAds: 0.005, kick: 0.028, range: 70, zoomFov: 62,
-        tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.125, 0.08), buildMesh: () => buildPistol(),
-      },
-      {
-        id: 'dmr', name: 'LR-50 LONGSHOT', mode: 'SEMI AUTO', auto: false, type: 'hitscan',
-        rpm: 190, damage: 85, headMult: 2.6, mag: 8, reserve: 60, reloadTime: 1.3,
-        spreadHip: 0.045, spreadAds: 0.0008, kick: 0.06, range: 220, zoomFov: 26,
-        tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.15, 0.1), buildMesh: () => buildDMR(),
-      },
-      {
-        id: 'sniper', name: 'M-40 HEADHUNTER', mode: 'BOLT ACTION', auto: false, type: 'hitscan',
-        rpm: 45, damage: 110, headMult: 4.0, mag: 5, reserve: 40, reloadTime: 1.5,
-        spreadHip: 0.06, spreadAds: 0.0002, kick: 0.11, range: 320, zoomFov: 14,
-        tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.16, 0.12), buildMesh: () => buildSniper(),
-      },
-      {
-        id: 'lmg', name: 'MG-60 REAPER', mode: 'FULL AUTO', auto: true, type: 'hitscan',
-        rpm: 600, damage: 22, headMult: 2.2, mag: 100, reserve: 300, reloadTime: 2.1,
-        spreadHip: 0.05, spreadAds: 0.012, kick: 0.022, range: 110, zoomFov: 52,
-        tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.16, 0.12), buildMesh: () => buildLMG(),
-      },
-      {
-        id: 'rocket', name: 'RPG-9 WARHEAD', mode: 'LAUNCHER', auto: false, type: 'bouncer',
-        rpm: 30, damage: 320, headMult: 1, mag: 9999, reserve: 9999, reloadTime: 0.15,
-        spreadHip: 0.001, spreadAds: 0.0005, kick: 0.05, range: 200, zoomFov: 55,
-        blastRadius: 16, blastDmg: 320, tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.16, 0.12), buildMesh: () => buildRocket(),
-      },
-      {
-        id: 'grenade', name: 'M67 FRAG', mode: 'THROWABLE', auto: false, type: 'grenade',
-        rpm: 120, damage: 150, headMult: 1, mag: 2, reserve: 6, reloadTime: 0.6,
-        spreadHip: 0, spreadAds: 0, kick: 0, range: 40, zoomFov: 70,
-        blastRadius: 600, blastDmg: 180, adsPos: new THREE.Vector3(0, -0.14, 0.12), buildMesh: () => buildGrenade(),
-      },
-      {
-        id: 'flame', name: 'M2 INFERNO', mode: 'FLAMETHROWER', auto: true, type: 'flame',
-        rpm: 600, damage: 7, headMult: 1, mag: 200, reserve: 600, reloadTime: 1.4,
-        spreadHip: 0.04, spreadAds: 0.02, kick: 0.004, range: 16, zoomFov: 68,
-        flameRange: 16, flameDps: 26, burnDur: 4.5, adsPos: new THREE.Vector3(0, -0.15, 0.12), buildMesh: () => buildFlame(),
-      },
-    ];
+    return [{
+      id: 'rifle', name: 'AK-47', mode: 'FULL AUTO', auto: true, type: 'hitscan',
+      rpm: 720, damage: 26, headMult: 2.4, mag: 30, reserve: 240, reloadTime: 1.05,
+      spreadHip: 0.028, spreadAds: 0.0035, kick: 0.016, range: 120, zoomFov: 48,
+      tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.145, 0.1),
+    }];
   }
 
-  equip(i, instant = false) {
+  loadImportedWeapon() {
+    if (this.loadingWeapon) return this.loadingWeapon;
+    this.loadingWeapon = (async () => {
+      const character = this._game?.player?.char;
+      if (!character) return null;
+      await character.weaponReady;
+      const sourceWeapon = character.interactionRuntime?.weaponSystem?.gun;
+      const sourceBody = sourceWeapon?.children?.[0];
+      if (!sourceWeapon || !sourceBody) throw new Error('Imported AK rig is not ready for first-person view');
+      const gun = new THREE.Group();
+      gun.name = 'ak47_first_person_asset';
+      gun.matrixAutoUpdate = false;
+      gun.add(sourceBody.clone(true));
+      gun.userData.anchors = Object.fromEntries(
+        Object.entries(sourceWeapon.userData.anchors || {}).map(([key, value]) => [key, value.clone()])
+      );
+      const mount = new THREE.Group();
+      mount.name = 'ak47_first_person_mount';
+      const pose = new THREE.Group();
+      pose.name = 'ak47_camera_pose';
+      pose.rotation.y = Math.PI;
+      pose.add(gun);
+      mount.add(pose);
+      const muzzle = new THREE.Object3D();
+      muzzle.name = 'muzzle';
+      muzzle.position.copy(gun.userData.anchors.muzzle);
+      gun.add(muzzle);
+      const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.flashTex, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      flash.name = 'flash';
+      flash.position.copy(gun.userData.anchors.muzzle);
+      flash.visible = false;
+      flash.scale.setScalar(0.12);
+      gun.add(flash);
+      this.mesh = mount;
+      this.muzzle = muzzle;
+      this.flash = flash;
+      mount.position.copy(this.hipPos());
+      mount.visible = false;
+      this.rig.add(mount);
+      this.syncViewVisibility();
+      this.hud.setWeapon(this.def, this.state);
+      return mount;
+    })();
+    return this.loadingWeapon;
+  }
+
+  syncViewVisibility() {
+    const equipped = !!this._game?.player?.char?.weaponEquipped;
+    if (this.mesh) this.mesh.visible = equipped;
+    this.rig.visible = !!this._game?.player?.firstPerson && equipped;
+  }
+
+  equip(i = 0, instant = false) {
     if (this.state && this.state.reloading) {
       this.state.reloading = false;
       this._reloadPlayer?.setReloading?.(false);
+      this._reloadPlayer?.char?.setWeaponReloading?.(false);
       this._reloadPlayer = null;
     }
-    if (this.mesh) this.rig.remove(this.mesh);
-    this.current = i;
-    const d = this.defs[i];
+    this.current = 0;
+    const d = this.defs[0];
     if (!d.state) d.state = { mag: d.mag, reserve: d.reserve, reloading: false, reloadT: 0, lastShot: 0, semiLatch: false };
     this.state = d.state;
-    this.mesh = d.buildMesh();
-    this.mesh.position.copy(this.hipPos());
-    this.rig.add(this.mesh);
-    this.muzzle = this.mesh.getObjectByName('muzzle');
-    this.flash = this.mesh.getObjectByName('flash');
     this.switching = instant ? 0 : 1;
     this.hud.setWeapon(d, this.state);
+    return true;
   }
 
   hipPos() { return new THREE.Vector3(0.22, -0.2, -0.42); }
+  get def() { return this.defs[0]; }
 
-  get def() { return this.defs[this.current]; }
-
-  swap(dir) {
-    const n = (this.current + dir + this.defs.length) % this.defs.length;
-    if (n !== this.current) { this.audio.reload(1); this.equip(n); }
+  swap() {
+    const character = this._game?.player?.char;
+    if (!character) return false;
+    this.audio.reload(1);
+    return character.weaponEquipped ? character.holsterWeapon() : character.drawWeapon();
   }
 
   startReload(game) {
@@ -115,8 +129,10 @@ export class WeaponSystem {
       this.hud.showReloadHint?.(true);
       return false;
     }
+    player.char?.drawWeapon?.();
+    player.char?.setWeaponReloading?.(true);
     s.reloading = true;
-    s.reloadT = d.id === 'rifle' ? 3.3 : d.reloadTime;
+    s.reloadT = 3.3;
     this._reloadPlayer = player;
     player.setReloading?.(true);
     this.audio.reload(0);
@@ -125,7 +141,11 @@ export class WeaponSystem {
   }
 
   update(dt, input, enemies, onKill, game) {
+    this._game = game;
+    if (game?.player?.firstPerson && !this.mesh && !this.loadingWeapon) this.ready = this.loadImportedWeapon().catch(error => { console.warn('[Weapons] Imported AK viewmodel failed:', error); return null; });
     const d = this.def, s = this.state;
+    if ((input.ads || input.fire) && !game?.player?.char?.weaponEquipped) game?.player?.char?.drawWeapon?.();
+    this.syncViewVisibility();
     if (game?.player) game.player.weaponType = d.id;
 
     // switching animation
@@ -140,6 +160,7 @@ export class WeaponSystem {
         s.mag += take; s.reserve -= take;
         s.reloading = false;
         this._reloadPlayer?.setReloading?.(false);
+        this._reloadPlayer?.char?.setWeaponReloading?.(false);
         this._reloadPlayer = null;
         this.audio.reload(1);
         this.hud.setReloading(false);
@@ -156,7 +177,7 @@ export class WeaponSystem {
     game.player.fovKick = (d.zoomFov - game.player.fovBase) * this.adsT;
 
     // firing
-    const canFire = !s.reloading && this.switching <= 0 && !game.player.sprinting;
+    const canFire = game.player.char?.weaponState === 'armed' && !s.reloading && this.switching <= 0 && !game.player.sprinting;
     const interval = 60 / d.rpm;
     const now = performance.now() / 1000;
     if (input.throwGrenade) {
@@ -204,15 +225,17 @@ export class WeaponSystem {
     pos.x += bob; pos.y += bob2;
     pos.z += this.recoil * 0.12;
     pos.y += this.switching * -0.25;
-    this.mesh.position.copy(pos);
-    this.mesh.rotation.set(
-      this.recoil * 1.2 + this.swayRot.y + this.switching * -.8,
-      this.swayRot.x,
-      this.swayRot.x * .5
-    );
+    if (this.mesh) {
+      this.mesh.position.copy(pos);
+      this.mesh.rotation.set(
+        this.recoil * 1.2 + this.swayRot.y + this.switching * -.8,
+        this.swayRot.x,
+        this.swayRot.x * .5
+      );
+    }
 
     // hide viewmodel at high ADS zoom (scope feel) for DMR
-    this.mesh.visible = !(d.id === 'dmr' && this.adsT > 0.85);
+    this.syncViewVisibility();
 
     // muzzle flash decay
     if (this.flash && this.flash.visible) {
@@ -226,6 +249,7 @@ export class WeaponSystem {
 
   fire(enemies, onKill, game) {
     const d = this.def, s = this.state;
+    game.player.char?.fireWeapon?.();
     s.mag--;
     this.hud.setWeapon(d, s);
 
@@ -450,148 +474,4 @@ export class WeaponSystem {
     if (pd < p.blast) game.damagePlayer(Math.min(p.blastDmg * (1 - pd / p.blast) * 0.5, 60), null);
     if (game.civilians) game.civilians.fleeFrom(at, p.blast + 12);
   }
-}
-
-// ---------- procedural gun meshes ----------
-function gunMats() {
-  const metal = new THREE.MeshStandardMaterial({ map: makeMetalTexture(128, [52, 54, 58]), roughness: .45, metalness: .8 });
-  const polymer = new THREE.MeshStandardMaterial({ color: 0x1c1e20, roughness: .8, metalness: .1 });
-  const camo = new THREE.MeshStandardMaterial({ map: makeCamoTexture(128), roughness: .85 });
-  return { metal, polymer, camo };
-}
-
-function part(g, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
-  m.castShadow = false;
-  g.add(m); return m;
-}
-
-function addMuzzleAndFlash(g, x, y, z, flashTexScale = 1) {
-  const mz = new THREE.Object3D(); mz.name = 'muzzle'; mz.position.set(x, y, z); g.add(mz);
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: sharedFlashTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
-  }));
-  flash.name = 'flash'; flash.position.set(x, y, z - 0.05); flash.visible = false;
-  flash.scale.setScalar(0.5 * flashTexScale);
-  g.add(flash);
-}
-
-let _flashTex = null;
-function sharedFlashTex() {
-  if (!_flashTex) _flashTex = makeFlashSprite();
-  return _flashTex;
-}
-
-function buildRifle() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.055, .09, .5), camo, 0, 0, -0.1);              // receiver
-  part(g, new THREE.CylinderGeometry(.014, .014, .42, 8), metal, 0, .012, -0.5, Math.PI / 2); // barrel
-  part(g, new THREE.BoxGeometry(.04, .05, .1), polymer, 0, .012, -0.72);        // muzzle brake
-  part(g, new THREE.BoxGeometry(.05, .07, .26), polymer, 0, -.02, -0.42);       // handguard
-  part(g, new THREE.BoxGeometry(.014, .05, .02), metal, 0, .075, -0.62);        // front sight
-  part(g, new THREE.BoxGeometry(.04, .045, .14), metal, 0, .075, -0.08);        // rear sight / optic base
-  part(g, new THREE.CylinderGeometry(.02, .02, .07, 8), metal, 0, .095, -0.08, Math.PI / 2); // optic
-  part(g, new THREE.BoxGeometry(.045, .1, .07), polymer, 0, -.1, .02, 0.25);    // grip
-  part(g, new THREE.BoxGeometry(.045, .14, .06), polymer, 0, -.12, -0.2, -0.12);// magazine
-  part(g, new THREE.BoxGeometry(.05, .08, .22), camo, 0, -.01, .2);             // stock
-  part(g, new THREE.BoxGeometry(.05, .1, .04), polymer, 0, -.02, .31);          // butt pad
-  addMuzzleAndFlash(g, 0, .012, -0.78);
-  return g;
-}
-
-function buildPistol() {
-  const { metal, polymer } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.04, .06, .24), metal, 0, .02, -0.06);          // slide
-  part(g, new THREE.BoxGeometry(.038, .045, .2), polymer, 0, -.02, -0.04);      // frame
-  part(g, new THREE.BoxGeometry(.04, .11, .05), polymer, 0, -.09, .05, 0.2);    // grip
-  part(g, new THREE.BoxGeometry(.01, .02, .015), metal, 0, .06, -0.16);         // front sight
-  part(g, new THREE.BoxGeometry(.03, .02, .015), metal, 0, .06, .03);           // rear sight
-  part(g, new THREE.CylinderGeometry(.009, .009, .05, 6), metal, 0, .02, -0.19, Math.PI / 2); // barrel tip
-  addMuzzleAndFlash(g, 0, .02, -0.22, .7);
-  return g;
-}
-
-function buildDMR() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.06, .1, .6), camo, 0, 0, -0.15);               // receiver+chassis
-  part(g, new THREE.CylinderGeometry(.016, .016, .6, 8), metal, 0, .02, -0.7, Math.PI / 2); // long barrel
-  part(g, new THREE.BoxGeometry(.045, .06, .12), metal, 0, .02, -1.0);          // suppressor-ish
-  part(g, new THREE.BoxGeometry(.05, .06, .3), polymer, 0, -.03, -0.5);         // handguard
-  part(g, new THREE.CylinderGeometry(.028, .028, .18, 10), metal, 0, .11, -0.15, Math.PI / 2); // scope
-  part(g, new THREE.BoxGeometry(.012, .04, .02), metal, 0, .06, -0.2);          // scope mount
-  part(g, new THREE.BoxGeometry(.012, .04, .02), metal, 0, .06, -0.08);
-  part(g, new THREE.BoxGeometry(.05, .11, .08), polymer, 0, -.11, .05, 0.25);   // grip
-  part(g, new THREE.BoxGeometry(.05, .16, .07), polymer, 0, -.14, -0.18);       // mag
-  part(g, new THREE.BoxGeometry(.055, .09, .28), camo, 0, 0, .25);              // stock
-  part(g, new THREE.BoxGeometry(.02, .06, .1), polymer, 0, -.07, .3);           // monopod
-  addMuzzleAndFlash(g, 0, .02, -1.08, 1.4);
-  return g;
-}
-
-function buildSniper() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.05, .08, .62), camo, 0, 0, -0.1);
-  part(g, new THREE.CylinderGeometry(.014, .014, .9, 8), metal, 0, .02, -0.85, Math.PI / 2); // long heavy barrel
-  part(g, new THREE.CylinderGeometry(.03, .03, .2, 10), metal, 0, .11, -0.15, Math.PI / 2);   // big scope
-  part(g, new THREE.BoxGeometry(.012, .04, .02), metal, 0, .06, -0.2);
-  part(g, new THREE.BoxGeometry(.012, .04, .02), metal, 0, .06, -0.08);
-  part(g, new THREE.BoxGeometry(.045, .11, .08), polymer, 0, -.11, .06, 0.25);  // grip
-  part(g, new THREE.BoxGeometry(.045, .14, .06), polymer, 0, -.13, -0.16);       // mag
-  part(g, new THREE.BoxGeometry(.06, .1, .3), camo, 0, .0, .26);                 // stock
-  part(g, new THREE.BoxGeometry(.02, .05, .12), polymer, 0, -.06, .34);          // cheek rest
-  addMuzzleAndFlash(g, 0, .02, -1.3, 1.5);
-  return g;
-}
-
-function buildLMG() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.07, .11, .55), camo, 0, 0, -0.1);
-  part(g, new THREE.CylinderGeometry(.018, .018, .55, 8), metal, 0, .012, -0.55, Math.PI / 2);
-  part(g, new THREE.BoxGeometry(.05, .07, .3), polymer, 0, -.02, -0.45);
-  part(g, new THREE.CylinderGeometry(.03, .03, .12, 8), metal, 0, .08, -0.1, Math.PI / 2); // optic
-  part(g, new THREE.BoxGeometry(.05, .12, .09), polymer, 0, -.12, .02, 0.25);   // grip
-  // belt-fed box mag
-  part(g, new THREE.BoxGeometry(.09, .12, .16), metal, 0, -.14, -0.18);
-  part(g, new THREE.BoxGeometry(.06, .08, .22), camo, 0, -.05, .18);            // stock
-  part(g, new THREE.CylinderGeometry(.02, .02, .3, 6), metal, 0, -.16, -.28, Math.PI / 2); // bipod leg
-  addMuzzleAndFlash(g, 0, .012, -0.82, 1.1);
-  return g;
-}
-
-function buildRocket() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.BoxGeometry(.07, .1, .3), polymer, 0, 0, -0.02);            // launch tube body
-  part(g, new THREE.CylinderGeometry(.06, .06, .9, 12), camo, 0, 0, -0.45, Math.PI / 2); // tube
-  part(g, new THREE.BoxGeometry(.08, .12, .12), metal, 0, -.02, .12, 0.2);      // grip/pistol
-  part(g, new THREE.BoxGeometry(.04, .06, .1), metal, 0, .06, .1);             // sight
-  part(g, new THREE.BoxGeometry(.05, .1, .14), polymer, 0, -.05, .2);           // shoulder rest
-  addMuzzleAndFlash(g, 0, 0, -0.9, 1.2);
-  return g;
-}
-
-function buildGrenade() {
-  const { metal, polymer } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.CylinderGeometry(.055, .055, .13, 10), metal, 0, 0, -0.05);     // body
-  part(g, new THREE.SphereGeometry(.06, 8, 6), metal, 0, 0, 0.02);                  // top
-  part(g, new THREE.BoxGeometry(.02, .03, .02), polymer, 0, .07, 0.02);            // pin
-  return g;
-}
-
-function buildFlame() {
-  const { metal, polymer, camo } = gunMats();
-  const g = new THREE.Group();
-  part(g, new THREE.CylinderGeometry(.06, .08, 1.0, 12), camo, 0, 0, -0.5, Math.PI / 2); // fuel tank
-  part(g, new THREE.BoxGeometry(.09, .12, .18), polymer, 0, -.02, .12);                  // grip
-  part(g, new THREE.BoxGeometry(.05, .07, .3), metal, 0, .02, -.7);                      // nozzle
-  part(g, new THREE.BoxGeometry(.1, .08, .06), metal, 0, .03, .2);                        // top valve
-  addMuzzleAndFlash(g, 0, 0, -0.85, 1.1);
-  return g;
 }

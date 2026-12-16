@@ -10,6 +10,7 @@ loader.setResourcePath(NPC_CORE_ROOT + 'textures/');
 let manifestPromise = null;
 let basePromise = null;
 const clipPromises = new Map();
+const interactionClipPromises = new Map();
 const IN_PLACE = new Set([
   'walk','walk_aim','run','rifle_run','sprint','crouch_walk','crouch_walk_aim',
   'jump_idle','obstacle_climb','ladder_climb_up','punch',
@@ -220,6 +221,34 @@ export async function loadNpcCoreClip(requestedKey) {
     })().catch((error) => { clipPromises.delete(key); throw error; }));
   }
   return clipPromises.get(key);
+}
+
+
+/** Original FBX takes for Plan-based actions. The gameplay controller loads
+ * in-place clips; Plans need the original Hips tracks to derive root motion. */
+export async function loadNpcCoreInteractionClip(requestedKey) {
+  const key = resolveNpcAnimationKey(requestedKey);
+  if (!key) throw new Error('Empty NPC interaction animation key');
+  if (!interactionClipPromises.has(key)) {
+    interactionClipPromises.set(key, (async () => {
+      if (key === 'idle') return (await loadNpcCoreClip(key)).clone();
+      const manifest = await loadNpcCoreManifest();
+      const entry = manifest.animations?.[key];
+      if (!entry?.file) throw new Error('npc_core_001 has no downloaded interaction animation: ' + key);
+      const url = './' + String(entry.file).replace(/^\.\//, '').replace(/^\//, '');
+      const group = await loadFbx(url);
+      const clip = group.animations?.[0]?.clone();
+      group.traverse(node => {
+        node.geometry?.dispose();
+        if (node.material) (Array.isArray(node.material) ? node.material : [node.material]).forEach(mat => mat?.dispose?.());
+      });
+      if (!clip?.tracks?.length) throw new Error('Interaction FBX has no playable take: ' + entry.file);
+      clip.name = key;
+      clip.optimize();
+      return clip;
+    })().catch(error => { interactionClipPromises.delete(key); throw error; }));
+  }
+  return interactionClipPromises.get(key);
 }
 
 export async function preloadNpcCoreAnimations(keys = ['idle']) {

@@ -3,11 +3,6 @@
 // This state object is also suitable for network replication later.
 import * as THREE from 'three';
 import { Character } from './character.js';
-import {
-  buildObstacleClimbPath,
-  buildLadderTraversalPath,
-  sampleTimedPath,
-} from './traversal-physics.js';
 
 export class Player {
   constructor(camera, world, audio, physics = null) {
@@ -123,7 +118,8 @@ export class Player {
       lean: this.leanAmount,
       speed,
       phase: this.phase,
-      weaponType: this.weaponType || 'rifle',
+      weaponType: 'rifle',
+      weaponEquipped: this.char?.weaponEquipped ? 1 : 0,
       airborne: !this.onGround ? 1 : 0,
       jumpFromIdle: this._jumpFromIdle ? 1 : 0,
       reloading: this.reloadLocked ? 1 : 0,
@@ -300,6 +296,7 @@ export class Player {
     // ---- CLIMB STATE MACHINE — all user controls disabled during climb ----
     this._traversalCooldown = Math.max(0, this._traversalCooldown - Math.min(Math.max(dt, 0), 0.05));
     if (this._climbPhase) {
+      const importedInteraction = this._traversal?.imported === true;
       this.handleClimb(dt, k);
       const headY = this.pos.y + 1.55;
       const normal = this._traversal?.normal || this._climbWallNormal || new THREE.Vector3(0, 0, 1);
@@ -310,9 +307,11 @@ export class Player {
       );
       this.camera.position.lerp(camPos, Math.min(1, dt * 5.5));
       this.camera.lookAt(this.pos.x - normal.x * 0.35, headY + 0.15, this.pos.z - normal.z * 0.35);
-      this.syncCharacter(dt);
-      if (this.char.update) this.char.update(dt);
-      this._applyTraversalBoneContacts();
+      if (!importedInteraction) {
+        this.syncCharacter(dt);
+        if (this.char.update) this.char.update(dt);
+        this._applyTraversalBoneContacts();
+      }
       if (this._traversal?.completed) this._finishTraversal(false);
       else if (this._traversal?.aborted) this._finishTraversal(true);
       return;
@@ -605,105 +604,32 @@ export class Player {
   handleClimb(dt) {
     const state = this._traversal;
     if (!state || state.completed || state.aborted) return;
-    const plan = state.plan;
-    state.elapsed = Math.min(plan.duration, state.elapsed + Math.min(Math.max(dt, 0), 0.05));
-    const progress = THREE.MathUtils.clamp(state.elapsed / plan.duration, 0, 1);
-    const next = sampleTimedPath(plan.path, progress);
-    if (!next || !this.world.isCapsuleClearAt(next, this.radius, this.height)) {
-      state.aborted = true;
+    if (!state.imported || state.failed) { state.aborted = true; return; }
+    if (!state.ready) {
+      this.syncCharacter(dt);
+      this.char.update?.(dt);
       return;
     }
-
-    if (!this._moveTraversalPosition(next)) {
-      state.aborted = true;
-      return;
-    }
-    if (!this.world.isCapsuleClearAt(this.pos, this.radius, this.height)) {
-      state.aborted = true;
-      return;
-    }
+    // Plan.evaluate() moves the live skeleton root and evaluates the actual IK pins.
+    this.char.update?.(dt);
+    this.pos.copy(this.char.root.position);
+    this.yaw = this.char.root.rotation.y - Math.PI;
+    this.bodyYaw = this.yaw;
     this.vel.set(0, 0, 0);
     this.onGround = false;
+    if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
     state.lastSafePosition.copy(this.pos);
-
-    if (progress >= 1 - 1e-5) {
-      const landing = plan.landing || next;
-      if (Math.hypot(landing.x - this.pos.x, landing.y - this.pos.y, landing.z - this.pos.z) > 0.16
-        || !this.world.hasTraversalSupport(this.pos, this.radius)) {
-        state.aborted = true;
-        return;
-      }
-      this.onGround = true;
-      state.completed = true;
-    }
+    if (!this.char.interactionActive) { this.onGround = true; state.completed = true; }
   }
 
-  _moveTraversalPosition(target, tolerance = 0.12) {
-    if (!target) return false;
-    const deltaX = target.x - this.pos.x;
-    const deltaY = target.y - this.pos.y;
-    const deltaZ = target.z - this.pos.z;
-    const distance = Math.hypot(deltaX, deltaY, deltaZ);
-    if (distance < 1e-5) return true;
+  _moveTraversalPosition() { return false; }
 
-    if (this.physics?._playerBody && this.physics?._playerController) {
-      const result = this.physics.movePlayer(deltaX, deltaY, deltaZ);
-      if (!result?.position) return false;
-      this.pos.copy(result.position);
-      const reached = this.pos.distanceTo(target) <= tolerance;
-      // A traversal may apply several limb contacts in one render update.
-      // Commit only the character-controller-resolved position so the next
-      // small contact correction starts from the current kinematic pose.
-      this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
-      return reached;
-    }
-
-    const steps = Math.max(1, Math.ceil(distance / 0.075));
-    const sx = deltaX / steps, sy = deltaY / steps, sz = deltaZ / steps;
-    for (let index = 0; index < steps; index++) {
-      this.moveAxis(sx, 0, 0);
-      this.moveAxis(0, 0, sz);
-      this.moveAxis(0, sy, 0);
-    }
-    return this.pos.distanceTo(target) <= tolerance;
-  }
-
-  _applyTraversalBoneContacts() {
-    const state = this._traversal;
-    if (!state || !Array.isArray(state.plan.boneContacts) || !this.char?.getBoneOffsetFromRoot) return;
-    const progress = THREE.MathUtils.clamp(state.elapsed / state.plan.duration, 0, 1);
-    for (let index = 0; index < state.plan.boneContacts.length; index++) {
-      if (state.appliedContacts.has(index)) continue;
-      const contact = state.plan.boneContacts[index];
-      const t = Number(contact?.t);
-      const target = contact?.position;
-      if (!Number.isFinite(t) || !target || progress + 0.012 < t) continue;
-      state.appliedContacts.add(index);
-      const offset = this.char.getBoneOffsetFromRoot(contact.bone);
-      if (!offset) { state.contactMisses++; continue; }
-      const desired = new THREE.Vector3(
-        Number(target.x) - offset.x,
-        Number(target.y) - offset.y,
-        Number(target.z) - offset.z,
-      );
-      const correction = desired.distanceTo(this.pos);
-      const maxCorrection = Math.max(0.05, Math.min(0.45, Number(contact.maxCorrection) || 0.28));
-      if (correction > maxCorrection || !this.world.isCapsuleClearAt(desired, this.radius, this.height)) {
-        state.contactMisses++;
-        continue;
-      }
-      if (!this._moveTraversalPosition(desired, 0.055)) {
-        state.contactMisses++;
-        continue;
-      }
-      state.lastSafePosition.copy(this.pos);
-      this.syncCharacter(0);
-    }
-  }
+  _applyTraversalBoneContacts() { /* the imported Plan handles all contact IK */ }
 
   _finishTraversal(aborted = false) {
     const state = this._traversal;
     if (!state) return;
+    if (aborted && state.imported) this.char.cancelInteraction?.();
     if (aborted) {
       this.pos.copy(state.lastSafePosition);
       const supportY = this.world.groundHeightAt(this.pos.x, this.pos.z, this.pos.y + 0.25);
@@ -733,54 +659,18 @@ export class Player {
   }
 
   _startClimb(collider, hit = null, calibrated = null) {
-    if (!collider || this._traversal) return false;
-    const normal = hit?.normal?.clone?.()
-      || new THREE.Vector3(this.pos.x - (collider.min.x + collider.max.x) * 0.5, 0,
-        this.pos.z - (collider.min.z + collider.max.z) * 0.5);
-    normal.y = 0;
-    if (normal.lengthSq() < 1e-5) return false;
-    normal.normalize();
-
-    let plan = null;
-    const anchors = calibrated?.anchors || {};
-    if (calibrated?.accepted === true && anchors.approach
-      && Math.hypot(this.pos.x - anchors.approach.x, this.pos.y - anchors.approach.y, this.pos.z - anchors.approach.z) > 0.55) {
-      return false;
-    }
-    if (calibrated?.actionCandidate === 'ladder-climb') {
-      plan = buildLadderTraversalPath({
-        start: this.pos,
-        approach: anchors.approach,
-        mountBottom: anchors.mountBottom,
-        mountTop: anchors.mountTop,
-        climbPath: anchors.climbPath,
-        topOut: anchors.topOut,
-        bottomDismount: anchors.bottomDismount,
-        rungSpacing: anchors.rungSpacing,
-        boneContacts: anchors.boneContacts,
-      });
-    } else {
-      plan = buildObstacleClimbPath({
-        start: this.pos,
-        bounds: calibrated ? calibrated : collider,
-        normal,
-        radius: this.radius,
-        height: this.height,
-        maxRise: Math.min(2.35, this.height + 0.55),
-        rootPath: calibrated?.accepted ? anchors.rootPath : null,
-        handContact: anchors.handContact,
-        landing: anchors.landing,
-        boneContacts: calibrated?.accepted ? anchors.boneContacts : [],
-        duration: calibrated?.animation?.durationSeconds || 3.833,
-      });
-    }
-    if (!plan || !this.world.isTraversalPathClear(plan.path, this.radius, this.height)) return false;
-    if (!this.world.hasTraversalSupport(plan.landing, this.radius)) return false;
-
-    const facing = calibrated?.anchors?.planeNormal || normal;
-    const facingYaw = Math.atan2(facing.x, facing.z);
-    this.yaw = facingYaw;
-    this.bodyYaw = facingYaw;
+    if (!collider || this._traversal || !calibrated?.accepted || calibrated.requiresReview) return false;
+    let assetRoot = calibrated.node || null;
+    while (assetRoot && !assetRoot.userData?.npcInteractionAssetUrl) assetRoot = assetRoot.parent;
+    const assetUrl = assetRoot?.userData?.npcInteractionAssetUrl || '';
+    if (!assetRoot || !/(hedge[.]glb|fence[^/]*[.]glb)$/i.test(assetUrl)) return false;
+    const toward = assetRoot.getWorldPosition(new THREE.Vector3()).sub(this.pos).setY(0);
+    if (toward.lengthSq() < 1e-6) return false;
+    toward.normalize();
+    const state = { imported: true, ready: false, failed: false, completed: false, aborted: false, lastSafePosition: this.pos.clone() };
+    this._traversal = state;
+    this.yaw = Math.atan2(-toward.x, -toward.z);
+    this.bodyYaw = this.yaw;
     this.aimAmount = 0;
     this.sprinting = false;
     this.crouched = false;
@@ -789,37 +679,13 @@ export class Player {
     this.climbTarget = collider;
     this._climbCol = collider;
     this._climbStart = this.pos.clone();
-    this._climbWallNormal = normal.clone();
-    this._climbPhase = 'traversal';
-    this._traversal = {
-      plan,
-      candidate: calibrated,
-      normal: normal.clone(),
-      elapsed: 0,
-      lastSafePosition: this.pos.clone(),
-      appliedContacts: new Set(),
-      contactMisses: 0,
-      completed: false,
-      aborted: false,
-    };
+    this._climbWallNormal = toward.clone().negate();
+    this._climbPhase = 'interaction';
     if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
+    this.char.playInteraction(assetRoot, { action: 'cross' }, this.pos)
+      .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })
+      .catch(() => { if (this._traversal === state) { state.ready = true; state.failed = true; } });
     return true;
-  }
-  _crossFence(c) {
-    const w = c.max.x - c.min.x;
-    const d = c.max.z - c.min.z;
-    const cz = (c.min.z + c.max.z) / 2;
-    const cx = (c.min.x + c.max.x) / 2;
-    if (d <= w) {
-      const side = this.pos.z >= cz ? 1 : -1;
-      this.pos.z = (side > 0 ? c.max.z : c.min.z) + side * (this.radius + 0.2);
-    } else {
-      const side = this.pos.x >= cx ? 1 : -1;
-      this.pos.x = (side > 0 ? c.max.x : c.min.x) + side * (this.radius + 0.2);
-    }
-    this.pos.y = Math.max(this.pos.y, c.min.y);
-    this.vel.set(0, 0, 0);
-    this.onGround = true;
   }
 
   nearestClimbable() {

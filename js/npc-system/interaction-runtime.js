@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
-import { loadNpcCoreClip, NPC_CORE_ROOT, NPC_CORE_TARGET_HEIGHT } from './core-assets.js';
+import { loadNpcCoreClip, loadNpcCoreInteractionClip, NPC_CORE_ROOT, NPC_CORE_TARGET_HEIGHT } from './core-assets.js';
 import {
   NPCRig, PropInstance, planInteraction, WeaponSystem, buildGun,
 } from '../../data/models/npc/npc_core_001/npc-interaction/index.js';
@@ -117,7 +117,10 @@ export class NpcInteractionRuntime {
       });
     }
     const missing = [...new Set(roles)].filter(role => !this.loadedRoles.has(role));
-    const loaded = await Promise.all(missing.map(async role => [role, await loadNpcCoreClip(role)]));
+    const loaded = await Promise.all(missing.map(async role => {
+      const loader = ['jump_idle', 'obstacle_climb', 'ladder_climb_up'].includes(role) ? loadNpcCoreInteractionClip : loadNpcCoreClip;
+      return [role, await loader(role)];
+    }));
     for (const [role, clip] of loaded) {
       this.rig.addClip(role, clip, { stripXZ: true, keepY: true });
       this.loadedRoles.add(role);
@@ -176,22 +179,53 @@ export class NpcInteractionRuntime {
 
   start(plan) {
     if (!plan?.evaluate || !Number.isFinite(plan.duration) || plan.duration <= 0) return false;
+    this.clearPoseLayers();
+    if (this.weaponSystem && this.weaponSystem.state !== 'unarmed') {
+      this.weaponSystem._set('unarmed');
+      this.weaponSystem.t = 0;
+      this.weaponSystem.tick(0);
+    }
     this.activePlan = plan;
     this.elapsed = 0;
     plan.evaluate(0);
+    if (this.weaponSystem) {
+      this.weaponSystem.rightIK = 0;
+      this.weaponSystem.leftIK = 0;
+      this.weaponSystem.handBlend = 0;
+      this.weaponSystem.apply();
+    }
     return true;
+  }
+
+  clearPoseLayers() {
+    if (!this.rig?.layers) return;
+    for (const action of this.rig.layers.values()) {
+      action.stop();
+      action.enabled = false;
+      action.setEffectiveWeight(0);
+    }
+    this.rig.layers.clear();
   }
 
   cancelPlan() {
     this.activePlan = null;
+    this.clearPoseLayers();
   }
 
   update(dt) {
     if (!this.activePlan) return false;
     this.elapsed = Math.min(this.activePlan.duration, this.elapsed + Math.max(0, dt));
     this.activePlan.evaluate(this.elapsed);
+    if (this.weaponSystem) {
+      this.weaponSystem.tick(dt);
+      this.weaponSystem.rightIK = 0;
+      this.weaponSystem.leftIK = 0;
+      this.weaponSystem.handBlend = 0;
+      this.weaponSystem.apply();
+    }
     if (this.elapsed >= this.activePlan.duration - 1e-5) {
       this.activePlan = null;
+      this.clearPoseLayers();
       return false;
     }
     return true;
@@ -209,19 +243,22 @@ export class NpcInteractionRuntime {
     return this.weaponSystem;
   }
 
-  updateWeapon(dt) {
+  updateWeapon(dt, { sampleBase = true } = {}) {
     if (!this.weaponSystem || this.activePlan) return;
     this.weaponSystem.tick(dt);
-    const role = this.weaponSystem.roles().idle;
-    const clip = this.rig.clips[role];
-    if (!clip) return;
-    this.weaponTime = (this.weaponTime + Math.max(0, dt)) % Math.max(clip.duration, 0.001);
-    this.rig.samplePose([{ role, time: this.weaponTime, weight: 1 }]);
+    if (sampleBase) {
+      const roles = this.weaponSystem.roles();
+      const role = this.weaponSystem.reloading && roles.reload ? roles.reload : roles.idle;
+      const clip = this.rig.clips[role];
+      if (!clip) return;
+      this.weaponTime = (this.weaponTime + Math.max(0, dt)) % Math.max(clip.duration, 0.001);
+      this.rig.samplePose([{ role, time: this.weaponTime, weight: 1 }]);
+    }
     this.weaponSystem.apply();
   }
 
   stop() {
-    this.activePlan = null;
+    this.cancelPlan();
     this.weaponSystem?.gun?.removeFromParent();
     this.weaponSystem = null;
   }

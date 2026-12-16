@@ -1234,7 +1234,7 @@ class Game {
           else if (this.state === 'playing') this.toggleView();
           break;
         case 'F6': window.open('./tools/asset-lab.html', 'open-world-asset-lab'); break;
-        case 'KeyQ': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.swap(1); break;
+        case 'KeyQ': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.swap(); break;
         case 'KeyE':
           if (this.state === 'playing') {
             this.audio.resume();
@@ -1487,9 +1487,7 @@ class Game {
     // Use new helper so head/pack don't leak into FPS cam.
     if (this.player.char.setFirstPerson) this.player.char.setFirstPerson(this.player.firstPerson);
     else this.player.char.root.visible = !this.player.firstPerson;
-    this.weapons.rig.visible = this.player.firstPerson;
-    // Ensure weapon mesh is built and visible
-    if (this.player.firstPerson && this.weapons.mesh) this.weapons.mesh.visible = true;
+    this.weapons.syncViewVisibility?.();
     this.audio && this.audio.click && this.audio.click();
     this.hud.toast(this.player.firstPerson ? 'FIRST PERSON' : 'THIRD PERSON');
   }

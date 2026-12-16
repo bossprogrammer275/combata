@@ -1,11 +1,6 @@
 import * as THREE from "./lib/three.module.js";
 import { NpcInstance, preloadNpcBase, preloadNpcAnimations } from "./npc-system/npc-instance.js";
 import { NPC_SYSTEM_CONFIG as C, NPC_DEFAULT_ROUTES } from "./npc-system/profile-registry.js";
-import {
-  buildObstacleClimbPath,
-  buildLadderTraversalPath,
-  sampleTimedPath,
-} from "./traversal-physics.js";
 
 const P = C.physics;
 const POP = C.population;
@@ -261,185 +256,53 @@ export class Civilian {
 
   _tryStartTraversal(direction) {
     if (this._traversal || this.traversalCooldown > 0 || !this.world?.findTraversalCandidateHit) return false;
-    const heading = direction?.lengthSq?.() > 0.02
-      ? Math.atan2(-direction.x, -direction.z) : this.yaw;
+    const heading = direction?.lengthSq?.() > 0.02 ? Math.atan2(-direction.x, -direction.z) : this.yaw;
     const hit = this.world.findTraversalCandidateHit(this.pos, heading, 1.55);
     const candidate = hit?.candidate;
-    if (!hit || !candidate || !candidate.accepted || candidate.requiresReview) return false;
-    const anchors = candidate.anchors || {};
-    if (anchors.approach && this.pos.distanceTo(anchors.approach) > 0.55) return false;
-
-    const facing = anchors.planeNormal || hit.normal;
-    const normal = hit.normal?.clone?.() || new THREE.Vector3(facing.x, facing.y, facing.z);
-    normal.y = 0;
-    if (normal.lengthSq() < 1e-5) return false;
-    normal.normalize();
-
-    const plan = candidate.actionCandidate === "ladder-climb"
-      ? buildLadderTraversalPath({
-          start: this.pos,
-          approach: anchors.approach,
-          mountBottom: anchors.mountBottom,
-          mountTop: anchors.mountTop,
-          climbPath: anchors.climbPath,
-          topOut: anchors.topOut,
-          bottomDismount: anchors.bottomDismount,
-          rungSpacing: anchors.rungSpacing,
-          boneContacts: anchors.boneContacts,
-          cycleDuration: candidate.animation?.cycleSeconds,
-        })
-      : candidate.actionCandidate === "obstacle-climb"
-        ? buildObstacleClimbPath({
-            start: this.pos,
-            bounds: candidate,
-            normal,
-            radius: P.radius,
-            height: P.height,
-            maxRise: Math.min(2.35, P.height + 0.55),
-            rootPath: anchors.rootPath,
-            handContact: anchors.handContact,
-            landing: anchors.landing,
-            boneContacts: anchors.boneContacts,
-            duration: candidate.animation?.durationSeconds,
-          })
-        : null;
-    if (!plan || !this.world.isTraversalPathClear(plan.path, P.radius, P.height)
-      || !this.world.hasTraversalSupport(plan.landing, P.radius)) return false;
-
-    const state = {
-      plan,
-      candidate,
-      normal,
-      elapsed: 0,
-      lastSafePosition: this.pos.clone(),
-      appliedContacts: new Set(),
-      contactMisses: 0,
-      animationReady: false,
-      animationFailed: false,
-      completed: false,
-      aborted: false,
-      resumeState: this.state,
-    };
+    if (!hit || !candidate?.accepted || candidate.requiresReview) return false;
+    let assetRoot = candidate.node || null;
+    while (assetRoot && !assetRoot.userData?.npcInteractionAssetUrl) assetRoot = assetRoot.parent;
+    const assetUrl = assetRoot?.userData?.npcInteractionAssetUrl || '';
+    if (!assetRoot || !/(hedge[.]glb|fence[^/]*[.]glb)$/i.test(assetUrl)) return false;
+    const state = { imported: true, ready: false, failed: false, lastSafePosition: this.pos.clone(), resumeState: this.state };
     this._traversal = state;
     this.velocity.set(0, 0, 0);
     this.desired.set(0, 0, 0);
-    this.yaw = Math.atan2(facing.x, facing.z);
-    this.state = "climb";
-    if (this.body) this.manager.physics.setNpcControllerPosition(this.body, this.pos.x, this.pos.y, this.pos.z);
-    this.ch.play(plan.animation, { loop: plan.animation === "ladder_climb_up" }).then(ok => {
-      if (this._traversal !== state) return;
-      state.animationReady = ok !== false;
-      state.animationFailed = ok === false;
-    }).catch(() => {
-      if (this._traversal === state) state.animationFailed = true;
-    });
+    this.state = 'climb';
+    this.ch.playInteraction(assetRoot, { action: 'cross' }, this.pos)
+      .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })
+      .catch(() => { if (this._traversal === state) { state.ready = true; state.failed = true; } });
     return true;
-  }
-
-  _moveTraversalTo(target, tolerance = 0.12) {
-    if (!target) return false;
-    const dx = target.x - this.pos.x, dy = target.y - this.pos.y, dz = target.z - this.pos.z;
-    if (Math.hypot(dx, dy, dz) < 1e-5) return true;
-    if (this.body) {
-      const moved = this.manager.physics.moveNpcController(this.body, dx, dy, dz);
-      if (!moved?.position || moved.position.distanceTo(target) > tolerance) return false;
-      this.pos.copy(moved.position);
-      this.manager.physics.setNpcControllerPosition(this.body, this.pos.x, this.pos.y, this.pos.z);
-    } else {
-      if (!this.world.isCapsuleClearAt(target, P.radius, P.height)) return false;
-      this.pos.copy(target);
-    }
-    return true;
-  }
-
-  _applyTraversalBoneContacts(state) {
-    const contacts = state.plan.boneContacts || [];
-    const progress = clamp(state.elapsed / state.plan.duration, 0, 1);
-    for (let index = 0; index < contacts.length; index++) {
-      if (state.appliedContacts.has(index)) continue;
-      const contact = contacts[index];
-      if (progress + 0.012 < Number(contact.t)) continue;
-      state.appliedContacts.add(index);
-      const offset = this.ch.getBoneOffsetFromRoot?.(contact.bone);
-      if (!offset || !contact.position) { state.contactMisses++; continue; }
-      const desired = new THREE.Vector3(
-        contact.position.x - offset.x,
-        contact.position.y - offset.y,
-        contact.position.z - offset.z,
-      );
-      const error = desired.distanceTo(this.pos);
-      const maximum = clamp(Number(contact.maxCorrection) || 0.28, 0.05, 0.45);
-      if (error > maximum || !this.world.isCapsuleClearAt(desired, P.radius, P.height)
-        || !this._moveTraversalTo(desired, 0.06)) {
-        state.contactMisses++;
-        continue;
-      }
-      state.lastSafePosition.copy(this.pos);
-      this.root.position.copy(this.pos);
-    }
   }
 
   _finishTraversal(aborted = false) {
     const state = this._traversal;
     if (!state) return;
     if (aborted) {
+      this.ch.cancelInteraction?.();
       this.pos.copy(state.lastSafePosition);
       if (this.body) this.manager.physics.setNpcControllerPosition(this.body, this.pos.x, this.pos.y, this.pos.z);
-      const support = this.world.groundHeightAt(this.pos.x, this.pos.z, this.pos.y + 0.25);
-      this.onGround = Math.abs(support - this.pos.y) <= 0.16;
     }
     this._traversal = null;
     this.traversalCooldown = aborted ? 0.9 : 0.24;
     this.velocity.set(0, 0, 0);
     this.desired.set(0, 0, 0);
-    this.state = this.fleeT > 0 ? "flee" : (state.resumeState === "walk" ? "walk" : "idle");
+    this.state = this.fleeT > 0 ? 'flee' : (state.resumeState === 'walk' ? 'walk' : 'idle');
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw + Math.PI;
-    const nextAnimation = this.fleeT > 0 ? "run" : this.state === "walk" ? "walk" : "idle";
-    this.ch.play(nextAnimation, { loop: true });
+    this.ch.play(this.fleeT > 0 ? 'run' : this.state === 'walk' ? 'walk' : 'idle', { loop: true });
   }
 
   _updateTraversal(dt) {
     const state = this._traversal;
     if (!state) return false;
-    if (state.animationFailed) {
-      this._finishTraversal(true);
-      return false;
-    }
-    if (!state.animationReady) {
-      this.root.position.copy(this.pos);
-      this.root.rotation.y = this.yaw + Math.PI;
-      this.ch.update(dt);
-      return true;
-    }
-
-    state.elapsed = Math.min(state.plan.duration, state.elapsed + dt);
-    const progress = clamp(state.elapsed / state.plan.duration, 0, 1);
-    const target = sampleTimedPath(state.plan.path, progress);
-    if (!target || !this.world.isCapsuleClearAt(target, P.radius, P.height)
-      || !this._moveTraversalTo(target)) {
-      this._finishTraversal(true);
-      return false;
-    }
-    if (!this.world.isCapsuleClearAt(this.pos, P.radius, P.height)) {
-      this._finishTraversal(true);
-      return false;
-    }
-
-    this.root.position.copy(this.pos);
-    this.root.rotation.y = this.yaw + Math.PI;
+    if (state.failed) { this._finishTraversal(true); return false; }
+    if (!state.ready) { this.root.position.copy(this.pos); this.ch.update(dt); return true; }
     this.ch.update(dt);
-    this._applyTraversalBoneContacts(state);
-
-    if (progress >= 1 - 1e-5) {
-      const landing = state.plan.landing || target;
-      if (this.pos.distanceTo(landing) > 0.16 || !this.world.hasTraversalSupport(this.pos, P.radius)) {
-        this._finishTraversal(true);
-        return false;
-      }
-      this._finishTraversal(false);
-      return false;
-    }
+    this.pos.copy(this.root.position);
+    this.yaw = this.root.rotation.y - Math.PI;
+    this.manager.physics?.setNpcControllerPosition?.(this.body, this.pos.x, this.pos.y, this.pos.z);
+    if (!this.ch.interactionActive) { this._finishTraversal(false); return false; }
     state.lastSafePosition.copy(this.pos);
     return true;
   }

@@ -12,7 +12,7 @@ export function resolvePlayerAnimation(state = {}, previous = 'idle') {
   // Number(undefined) is NaN, and NaN < 0.5 is false.
   const airborne = Number(state.airborne) || 0;
   const rifle = !state.weaponType || state.weaponType === 'rifle';
-  const aiming = rifle && Number(state.aim) > 0.1;
+  const aiming = rifle && (Number(state.weaponEquipped) > 0.5 || Number(state.aim) > 0.1);
 
   if (Number(state.reloading) > 0.5) {
     // Reloading.fbx is the only downloaded rifle reload. Other weapon classes
