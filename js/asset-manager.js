@@ -3,43 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { FBXLoader } from './lib/FBXLoader.js';
-
-// ---------- Web Worker pool for binary fetch ----------
-const WORKER_COUNT = Math.min(navigator.hardwareConcurrency || 4, 6);
-let _workers = [];
-let _workerQueue = [];
-let _workerId = 0;
-let _pendingFetches = new Map();
-
-function ensureWorkers() {
-  if (_workers.length) return;
-  for (let i = 0; i < WORKER_COUNT; i++) {
-    const w = new Worker(new URL('./workers/asset-loader.worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => {
-      const { id, ok, data, error, size, cached } = e.data;
-      const p = _pendingFetches.get(id);
-      if (p) {
-        _pendingFetches.delete(id);
-        if (ok) p.resolve({ buffer: data, size, cached });
-        else p.reject(new Error(error));
-      }
-    };
-    w.onerror = (e) => {
-      console.warn('[AssetManager] Worker error:', e);
-    };
-    _workers.push(w);
-  }
-}
-
-function fetchViaWorker(url, opts) {
-  ensureWorkers();
-  const id = _workerId++;
-  const worker = _workers[id % _workers.length];
-  return new Promise((resolve, reject) => {
-    _pendingFetches.set(id, { resolve, reject });
-    worker.postMessage({ id, url, type: 'glb', opts });
-  });
-}
+// One worker pool for the whole game. This module used to spawn its own pool
+// with its own cache, doubling workers and binary buffers on low-memory PCs.
+import { fetchViaWorker } from './model-loader.js';
 
 // ---------- Model cache ----------
 const _modelCache = new Map();   // url -> { scene, animations, metadata }
@@ -339,16 +305,11 @@ export class AssetManager {
       const onError = (e) => reject(e);
 
       if (rawBuffer) {
-        // Decode from prefetched ArrayBuffer
-        const blob = new Blob([rawBuffer], { type: 'application/octet-stream' });
-        const blobUrl = URL.createObjectURL(blob);
-        gltfLoader.load(blobUrl, (gltf) => {
-          URL.revokeObjectURL(blobUrl);
-          onLoad(gltf);
-        }, onProgress, (e) => {
-          URL.revokeObjectURL(blobUrl);
-          onError(e);
-        });
+        // Decode from the prefetched ArrayBuffer directly (no Blob copy).
+        const base = (() => {
+          try { return new URL('.', new URL(url, location.href)).href; } catch { return ''; }
+        })();
+        gltfLoader.parse(rawBuffer, base, onLoad, onError);
       } else {
         gltfLoader.load(url, onLoad, onProgress, onError);
       }

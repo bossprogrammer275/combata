@@ -1,0 +1,71 @@
+{
+  CloudflareWARP: [
+    {
+      address: '2606:4700:110:835c:c2da:1c2a:f3c4:e177',
+      netmask: 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+      family: 'IPv6',
+      mac: '00:00:00:00:00:00',
+      internal: false,
+      cidr: '2606:4700:110:835c:c2da:1c2a:f3c4:e177/128',
+      scopeid: 0
+    },
+    {
+      address: 'fe80::83b:d647:4bed:d388',
+      netmask: 'ffff:ffff:ffff:ffff::',
+      family: 'IPv6',
+      mac: '00:00:00:00:00:00',
+      internal: false,
+      cidr: 'fe80::83b:d647:4bed:d388/64',
+      scopeid: 50
+    },
+    {
+      address: '172.16.0.2',
+      netmask: '255.255.255.255',
+      family: 'IPv4',
+      mac: '00:00:00:00:00:00',
+      internal: false,
+      cidr: '172.16.0.2/32'
+    }
+  ],
+  'Wi-Fi': [
+    {
+      address: 'fe80::b357:a2f3:cb89:7ac',
+      netmask: 'ffff:ffff:ffff:ffff::',
+      family: 'IPv6',
+      mac: '28:16:ad:df:5b:ba',
+      internal: false,
+      cidr: 'fe80::b357:a2f3:cb89:7ac/64',
+      scopeid: 11
+    },
+    {
+      address: '192.168.100.14',
+      netmask: '255.255.255.0',
+      family: 'IPv4',
+      mac: '28:16:ad:df:5b:ba',
+      internal: false,
+      cidr: '192.168.100.14/24'
+    }
+  ],
+  'Loopback Pseudo-Interface 1': [
+    {
+      address: '::1',
+      netmask: 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+      family: 'IPv6',
+      mac: '00:00:00:00:00:00',
+      internal: true,
+      cidr: '::1/128',
+      scopeid: 0
+    },
+    {
+      address: '127.0.0.1',
+      netmask: '255.0.0.0',
+      family: 'IPv4',
+      mac: '00:00:00:00:00:00',
+      internal: true,
+      cidr: '127.0.0.1/8'
+    }
+  ]
+}
+STATIC COMMAND SERVER
+  Local  -> http://localhost:3000/
+  LAN    -> http://172.16.0.2:3000/

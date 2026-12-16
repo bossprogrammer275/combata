@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang=en>
+
+<head>
+  <meta charset=utf-8>
+  <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Pitch 3D</title>
+  <style>
+    :root {
+      --bg: #0a1710;
+      --fg: #e9f5ec;
+      --ac: #3ddc84;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    @media(prefers-color-scheme:dark) {
+      :root:not([data-theme=light]) {
+        --bg: #0a1710;
+        --fg: #e9f5ec;
+        --ac: #3ddc84
+      }
+    }
+
+    :root[data-theme=dark] {
+      --bg: #0a1710;
+      --fg: #e9f5ec;
+      --ac: #3ddc84
+    }
+
+    html {
+      height: 100%;
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 600 13px system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0
+    }
+
+    .h {
+      position: fixed;
+      z-index: 3;
+      pointer-events: none;
+      text-shadow: 0 1px 3px #000
+    }
+
+    #sb {
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 18px;
+      background: rgba(0, 0, 0, .55);
+      padding: 6px 16px;
+      border-radius: 8px
+    }
+
+    #msg {
+      top: 24%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 38px;
+      font-weight: 800
+    }
+
+    #hlp {
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      left: 10px;
+      font-size: 11px;
+      line-height: 1.55;
+      opacity: .85
+    }
+
+    #hud {
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center
+    }
+
+    #bar,
+    #crv {
+      width: 240px;
+      height: 8px;
+      background: rgba(0, 0, 0, .6);
+      border-radius: 4px;
+      margin: 5px auto;
+      position: relative;
+      overflow: hidden
+    }
+
+    #bar i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--ac)
+    }
+
+    #crv i {
+      position: absolute;
+      top: 0;
+      height: 8px;
+      width: 6px;
+      left: 50%;
+      background: #ffe14d
+    }
+
+    #panel {
+      display: none;
+      position: fixed;
+      right: 8px;
+      top: calc(52px + env(safe-area-inset-top, 0px));
+      width: 210px;
+      background: rgba(8, 20, 12, .9);
+      padding: 10px;
+      border-radius: 10px;
+      z-index: 6
+    }
+
+    #panel label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 11px;
+      margin: 3px 0
+    }
+
+    #panel input {
+      flex: 1;
+      min-width: 0
+    }
+
+    #panel span {
+      width: 22px;
+      text-align: right
+    }
+
+    #menu {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 18, 10, .94);
+      text-align: center;
+      padding: 16px
+    }
+
+    #menu h1 {
+      margin: 0;
+      font-size: 30px
+    }
+
+    #menu small {
+      max-width: 500px;
+      opacity: .78;
+      line-height: 1.6
+    }
+
+    button {
+      font: inherit;
+      color: var(--fg);
+      background: #16301f;
+      border: 1px solid #2e5a3c;
+      border-radius: 8px;
+      padding: 9px 14px;
+      width: 230px;
+      cursor: pointer
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--ac)
+    }
+
+    select {
+      font: inherit;
+      color: var(--fg);
+      background: #16301f;
+      border: 1px solid #2e5a3c;
+      border-radius: 8px;
+      padding: 9px 14px;
+      width: 230px
+    }
+
+    body,
+    canvas {
+      touch-action: none
+    }
+
+    #pad b {
+      position: fixed;
+      z-index: 4;
+      width: 66px;
+      height: 66px;
+      margin-bottom: env(safe-area-inset-bottom, 0px);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      text-align: center;
+      background: rgba(255, 255, 255, .14);
+      border: 2px solid rgba(255, 255, 255, .5);
+      touch-action: none;
+      cursor: pointer
+    }
+
+    #pad b.on {
+      background: var(--ac);
+      color: #000
+    }
+
+    #pad .s {
+      width: 54px;
+      height: 54px
+    }
+
+    #zone {
+      position: fixed;
+      left: 0;
+      top: 30%;
+      width: 50%;
+      bottom: 0;
+      z-index: 2;
+      touch-action: none
+    }
+
+    #kn {
+      position: fixed;
+      z-index: 3;
+      width: 100px;
+      height: 100px;
+      margin: -50px 0 0 -50px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .4);
+      background: rgba(255, 255, 255, .1);
+      display: none;
+      pointer-events: none
+    }
+
+    #top {
+      position: fixed;
+      right: 8px;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      display: flex;
+      gap: 6px;
+      z-index: 5
+    }
+
+    #top button {
+      width: auto;
+      padding: 7px 12px
+    }
+  </style>
+</head>
+
+<body>
+  <div class=h id=sb></div>
+  <div class=h id=msg></div>
+  <div class=h id=hlp>WASD / arrows: move + aim<br>Shift: sprint<br>J pass · K through · L ground shot · I air shot
+    (hold = power)<br>After a shot, hold left / right to curl it<br>Defend: J switch · K tackle · L slide<br>T: edit
+    stats · Esc: menu</div>
+  <div class=h id=hud>
+    <div id=lb></div>
+    <div id=bar><i></i></div>
+  </div>
+  <div id=panel></div>
+  <div id=top><button id=bfs>⛶ Fullscreen</button><button id=bhd title="Toggle UI">Hide UI</button><button id=bst>Stats</button><button id=bmn>Menu</button><button id=bpd>Pad</button></div>
+  <div id=zone></div>
+  <div id=kn></div>
+  <div id=pad><b id=bL data-k=KeyL style="right:18px;bottom:22px">SHOOT</b><b id=bJ data-k=KeyJ
+      style="right:94px;bottom:46px">PASS</b><b id=bK data-k=KeyK style="right:30px;bottom:96px">THRU</b><b
+      data-k=ShiftLeft style="right:108px;bottom:120px">SPRINT</b><b id=bI data-k=KeyI
+      style="right:176px;bottom:34px">AIR SHOT</b></div>
+  <div id=menu>
+    <h1>Pitch 3D</h1>
+    <div>Aim first. Weight, curve and stats decide the rest.</div>
+    <select id=dfl>
+      <option value=0>Beginner
+      <option value=1>Amateur
+      <option value=2 selected>Pro
+      <option value=3>World Class
+      <option value=4>Legendary
+    </select><button data-m=match>Match 6v6</button><button data-m=train>Free training</button><button data-m=fk>Free
+      kicks</button><button data-m=pk>Penalties</button><button data-m=brk>Line-break drill</button>
+    <small>Your aim is the direction you hold. Cyan dots = pass line, yellow dots = shot line; both are the real
+      physics, so they follow your power and the player's stats. Through balls choose ground or chip from distance and
+      blocked lanes. Cut in from wide and shoot: the engine adds inside curl. Free kick and penalty: A/D aim, hold L
+      (ground shot) or I (air shot), release, then hold left / right to curl it while the camera stays behind the ball.
+      On a phone: drag the left half to move and aim, hold PASS / THRU / GROUND SHOT / AIR SHOT to charge, then keep the
+      joystick to one side after the kick to curl it. Difficulty only changes the opponents.</small>
+  </div>
+
+<script type="module" src="./js/main.js"></script>
+   </script>
+</body>
+
+</html>

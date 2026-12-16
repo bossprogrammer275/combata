@@ -1,0 +1,4 @@
+{ "name": "npc-core-001-interaction-system", "version": "1.0.0", "type": "module", "private": true,
+  "description": "Prop identification, calibration, interaction plans (sit, stairs, ladder, climb, vault) and gun equip/unequip for the Mixamo npc_core_001 rig.",
+  "scripts": { "test": "sh tests/run-all.sh", "calibrate:props": "for f in models/*.glb; do node tools/calibrate-prop.mjs $f calibration/$(basename $f .glb).calib.json; done", "calibrate:weapon": "node tools/calibrate-weapon.mjs npc_core_001 models/ak47.glb calibration/ak47.calib.json --id ak47", "analyze:clips": "node tools/analyze-clips.mjs npc_core_001 calibration/clip-calibration.json", "report": "node tools/calibration-report.mjs calibration CALIBRATION_REPORT.md" },
+  "devDependencies": { "three": "0.160.0" } }

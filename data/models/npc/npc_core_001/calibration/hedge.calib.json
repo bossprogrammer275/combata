@@ -1,0 +1,99 @@
+{
+ "schema": "npc-prop-calibration/1",
+ "id": "hedge",
+ "type": "obstacle",
+ "typeConfidence": 0.6,
+ "reasons": [
+  "no stair/seat/ladder pattern in the geometry - treated as an obstacle (wall/hedge/fence/crate)"
+ ],
+ "source": "hedge.glb",
+ "worldScale": 0.01,
+ "worldScaleSource": "hint 'hedge': a garden hedge is ~1.0 m tall -> 100.0 model units = 1.0 m",
+ "worldScaleConfidence": "weak guess - CONFIRM (measure the real hedge in your world)",
+ "frame": "metres, Y up, origin = model origin, floor = Y of the lowest vertex (floorY)",
+ "floorY": -0.0092,
+ "bounds": {
+  "min": [
+   -0.7787,
+   -0.0092,
+   -0.299
+  ],
+  "max": [
+   0.7684,
+   0.9908,
+   0.2948
+  ],
+  "size": [
+   1.5471,
+   1,
+   0.5938
+  ]
+ },
+ "collisionProxyTriangles": 0,
+ "needsHumanCheck": [
+  "obstacle height depends entirely on worldScale: measure one real-world dimension and set worldScale"
+ ],
+ "obstacle": {
+  "topHeight": 1,
+  "depth": 0.5938,
+  "length": 1.5471,
+  "depthAxis": "z",
+  "lengthAxis": "x",
+  "flatTop": false,
+  "topProfileAcrossDepth": [
+   [
+    0.033,
+    0.9133
+   ],
+   [
+    0.099,
+    0.9528
+   ],
+   [
+    0.1649,
+    0.9885
+   ],
+   [
+    0.2309,
+    0.9998
+   ],
+   [
+    0.2969,
+    0.9947
+   ],
+   [
+    0.3629,
+    0.9942
+   ],
+   [
+    0.4289,
+    0.999
+   ],
+   [
+    0.4948,
+    0.9679
+   ],
+   [
+    0.5608,
+    0.9103
+   ]
+  ],
+  "bounds": {
+   "min": [
+    -0.7787,
+    -0.0092,
+    -0.299
+   ],
+   "max": [
+    0.7684,
+    0.9908,
+    0.2948
+   ],
+   "size": [
+    1.5471,
+    1,
+    0.5938
+   ]
+  }
+ }
+}

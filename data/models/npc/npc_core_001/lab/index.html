@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>NPC interaction calibration lab</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ html,body{margin:0;height:100%;background:#12151a;color:#dfe6ee;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+ #ui{position:fixed;top:0;left:0;width:300px;max-height:100%;overflow:auto;background:#1b2028ee;padding:10px;box-sizing:border-box}
+ select,input,button{width:100%;margin:3px 0;background:#262d38;color:#dfe6ee;border:1px solid #394353;border-radius:4px;padding:4px}
+ button{cursor:pointer} button:hover{background:#31405a} label{display:block;margin-top:6px;color:#8fa3bd}
+ #log{white-space:pre-wrap;font:11px/1.35 ui-monospace,monospace;color:#9fd1a4;margin-top:8px}
+ #err{color:#ff8a80;white-space:pre-wrap} h3{margin:2px 0 6px}
+</style></head><body>
+<div id="ui"><h3>NPC interaction lab</h3>
+ <label>scenario</label><select id="scn"></select>
+ <label>height / option <span id="hv"></span></label><input id="h" type="range" min="0.2" max="3.4" step="0.05" value="1.0">
+ <label>time <span id="tv"></span></label><input id="t" type="range" min="0" max="1" step="0.001" value="0">
+ <button id="play">pause</button><button id="gun">gun: equip / unequip (E)</button>
+ <div id="log"></div><div id="err"></div></div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="./lab.js"></script></body></html>

@@ -18,7 +18,7 @@ const DEFAULTS = {
     glasses: false,
   },
   progress: { wins: 0, matches: 0, kills: 0, level: 1, xp: 0 },
-  settings: { sens: 1, vol: 0.7, quality: 'ultra-low' },
+  settings: { sens: 1, vol: 0.7, quality: 'medium' },
 };
 
 // Shop catalogue (ids map to real cosmetics). Prices in coins.
@@ -57,14 +57,19 @@ export class Profile {
         this.data.owned = Object.assign(JSON.parse(JSON.stringify(DEFAULTS.owned)), d.owned || {});
         this.data.equipped = Object.assign(JSON.parse(JSON.stringify(DEFAULTS.equipped)), d.equipped || {});
         this.data.progress = Object.assign(JSON.parse(JSON.stringify(DEFAULTS.progress)), d.progress || {});
-    this.data.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS.settings)), d.settings || {});
-    // Auto-detect low-end hardware
-    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) this.data.settings.quality = 'ultra-low';
-    if (navigator.deviceMemory && navigator.deviceMemory <= 2) this.data.settings.quality = 'ultra-low';
-    return;
+        this.data.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS.settings)), d.settings || {});
+        // Respect the player's saved quality. Quality is chosen in the options
+        // menu; silently overriding it on every load made the game blurry again.
+        return;
       }
     } catch (e) { console.warn('profile load failed', e); }
     this.data = JSON.parse(JSON.stringify(DEFAULTS));
+    // First run on genuinely low-end hardware: start at Low. Low still renders
+    // at native resolution, it just drops shadows and draw distance.
+    try {
+      if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) this.data.settings.quality = 'low';
+      if (navigator.deviceMemory && navigator.deviceMemory <= 2) this.data.settings.quality = 'low';
+    } catch { /* navigator hints unavailable */ }
     this.save();
   }
 

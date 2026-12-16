@@ -6,8 +6,37 @@ import { GLTFLoader } from './lib/GLTFLoader.js';
 const REGISTRY_BASE = './data/models';
 const _cache = new Map();
 const _rawBufferCache = new Map();  // url -> ArrayBuffer (prefetched)
+// Prefetched binaries are a cache, not a guarantee: cap them so loading a big
+// map cannot pin hundreds of MB of raw GLB in a 4 GB browser tab.
+const RAW_BUFFER_CACHE_MAX_BYTES = 48 * 1024 * 1024;
+let _rawBufferCacheBytes = 0;
 let _registry = null;
 let _loading = false;
+
+function rememberRawBuffer(url, buffer) {
+  const size = buffer?.byteLength || 0;
+  const existing = _rawBufferCache.get(url);
+  if (existing) {
+    _rawBufferCache.delete(url);
+    _rawBufferCacheBytes -= existing.byteLength || 0;
+  }
+  while (_rawBufferCacheBytes + size > RAW_BUFFER_CACHE_MAX_BYTES && _rawBufferCache.size) {
+    const [oldUrl, oldBuffer] = _rawBufferCache.entries().next().value;
+    _rawBufferCache.delete(oldUrl);
+    _rawBufferCacheBytes -= oldBuffer?.byteLength || 0;
+  }
+  if (size > RAW_BUFFER_CACHE_MAX_BYTES) return; // too big to keep; load on demand
+  _rawBufferCache.set(url, buffer);
+  _rawBufferCacheBytes += size;
+}
+
+function takeRawBuffer(url) {
+  const buffer = _rawBufferCache.get(url);
+  if (!buffer) return null;
+  _rawBufferCache.delete(url);
+  _rawBufferCacheBytes -= buffer.byteLength || 0;
+  return buffer;
+}
 
 // ---- GLTFLoader with Draco + Meshopt decoder registration ----
 const loader = new GLTFLoader();
@@ -69,7 +98,7 @@ function initWorkers() {
   }
 }
 
-function fetchViaWorker(url, opts) {
+export function fetchViaWorker(url, opts) {
   initWorkers();
   const id = _workerId++;
   const w = _workers[id % _workers.length];
@@ -86,7 +115,7 @@ export function prefetch(urls) {
   for (const url of urls) {
     if (_rawBufferCache.has(url) || _cache.has(url)) continue;
     fetchViaWorker(url, {}).then(({ buffer, size }) => {
-      _rawBufferCache.set(url, buffer);
+      rememberRawBuffer(url, buffer);
       console.log(`[Loader] Prefetched ${url.split('/').pop()} (${(size / 1024).toFixed(0)}KB)`);
     }).catch(() => {});
   }
@@ -210,11 +239,10 @@ export async function loadModel(url, opts = {}) {
   await ensureDecoders();
 
   // Use prefetched buffer if available (avoids extra network request)
-  const rawBuffer = _rawBufferCache.get(url);
+  const rawBuffer = takeRawBuffer(url);
   let result;
 
   if (rawBuffer) {
-    _rawBufferCache.delete(url); // free memory
     result = await _decodeFromBuffer(rawBuffer, url);
   } else {
     result = await _decodeFromUrl(url);
@@ -245,15 +273,11 @@ export async function loadModel(url, opts = {}) {
 
 function _decodeFromBuffer(buffer, url) {
   return new Promise((resolve, reject) => {
-    const blob = new Blob([buffer], { type: 'application/octet-stream' });
-    const blobUrl = URL.createObjectURL(blob);
-    loader.load(blobUrl, (gltf) => {
-      URL.revokeObjectURL(blobUrl);
-      resolve(gltf);
-    }, undefined, (e) => {
-      URL.revokeObjectURL(blobUrl);
-      reject(e);
-    });
+    // Parse the ArrayBuffer directly: no Blob, no object URL and no second
+    // copy of the GLB in memory (the old path copied the file twice).
+    let base = '';
+    try { base = new URL('.', new URL(url, location.href)).href; } catch { base = ''; }
+    loader.parse(buffer, base, resolve, reject);
   });
 }
 
@@ -310,6 +334,7 @@ export function clearCache() {
   for (const [url] of _cache) disposeModel(url);
   _cache.clear();
   _rawBufferCache.clear();
+  _rawBufferCacheBytes = 0;
 }
 
 export function getModelUrl(asset) {
@@ -325,6 +350,7 @@ export function getLoaderStats() {
   return {
     cachedModels: _cache.size,
     prefetchedBuffers: _rawBufferCache.size,
+    prefetchedBytes: _rawBufferCacheBytes,
     workers: _workers.length,
     decodersReady: _decodersReady,
   };

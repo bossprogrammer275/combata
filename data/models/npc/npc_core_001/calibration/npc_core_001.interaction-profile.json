@@ -1,0 +1,95 @@
+{
+ "schema": "npc-interaction-profile/1",
+ "npc": "npc_core_001",
+ "rig": {
+  "unit": "metres, Y-up, character faces +Z, character LEFT is +X",
+  "bodyHeightWithHair": 1.9,
+  "hipsHeightStanding": 1.0566,
+  "footBoneHeight": 0.0941,
+  "meshMinY": -0.0063,
+  "meshMaxY_noHair": 1.8677,
+  "shoulderHeight": 1.493,
+  "wristToMiddleKnuckle": 0.1695,
+  "wristToThumbBase": 0.0708,
+  "reachHeightArmsUpClimbStart": null,
+  "runtimeHeightM": 1.74,
+  "runtimeScaleK": 0.928495,
+  "soleBelowRootM": 0.0059,
+  "handsReachM": 0.451,
+  "legReachM": 0.848
+ },
+ "locomotion": {
+  "unarmed": "see npc-interaction/profile.js LOCO.unarmed",
+  "armed": "see npc-interaction/profile.js LOCO.armed"
+ },
+ "interactions": {
+  "sit": {
+   "driver": "procedural + Idle<->Sitting Idle blend + leg IK",
+   "verified": "thigh on seat plane within 0.1 mm, soles on floor 0.0 mm"
+  },
+  "stairs": {
+   "driver": "procedural gait (no stair clip exists)",
+   "verified": "planted soles within 0.8 mm of treads, 0 mm penetration up, 0.5 mm down"
+  },
+  "ladder": {
+   "driver": "Climbing Ladder.fbx + rung pinning; down = reversed",
+   "verified": "palms/feet on rungs within 0.1 mm; no mount/dismount yet"
+  },
+  "climb": {
+   "driver": "Climbing.fbx with motion warping + contact pinning",
+   "range_m": [
+    1.3,
+    2.65
+   ],
+   "verified": "see VERIFICATION.md (hold pins <=0.1 mm except one 35 mm transient; 34 mm wall touch in the first 0.4 s)"
+  },
+  "vault": {
+   "driver": "Jumping.fbx up-and-back on a solved arc",
+   "range_m": [
+    0.55,
+    1.3
+   ],
+   "verified": "0-3 mm body-in-obstacle; hands free (clip tuck too high to touch the top)"
+  },
+  "step_up": {
+   "driver": "stair gait, one tall tread",
+   "range_m": [
+    0.3,
+    0.65
+   ]
+  },
+  "blocked": {
+   "above_m": 2.65
+  }
+ },
+ "weapon": {
+  "id": "ak47",
+  "file": "calibration/ak47.calib.json",
+  "states": [
+   "unarmed",
+   "equipping",
+   "armed",
+   "unequipping"
+  ],
+  "returnsToIdle": true,
+  "rightPalmErrorMm": 0,
+  "leftPalmErrorMm": 0,
+  "aimClips": {
+   "idle": "Rifle Aiming Idle",
+   "crouch": "Idle Crouching Aiming",
+   "walk": "Walking (1)",
+   "run": "Rifle Run",
+   "crouchWalk": "Crouch Walking",
+   "reload": "Reloading (standing only)",
+   "fire": "procedural recoil (Gunplay.fbx unused)"
+  }
+ },
+ "missingAnimations": [
+  "sit-down / stand-up transition (built procedurally)",
+  "vault / hurdle with hand support",
+  "ledge hang + mantle from a jump",
+  "stair-specific walk up/down (built procedurally)",
+  "ladder mount / dismount",
+  "draw / holster rifle (built from IK + Idle<->Rifle Aiming Idle blend)"
+ ]
+}

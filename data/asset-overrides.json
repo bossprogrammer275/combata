@@ -1,4 +1,10 @@
 {
   "version": 1,
-  "assets": {}
+  "assets": {
+    "/data/models/assets/roads/street_road/scene.gltf": {
+      "dimensions": {
+        "scale": 1
+      }
+    }
+  }
 }

@@ -1,0 +1,207 @@
+{
+ "schema": "npc-prop-calibration/1",
+ "id": "fence",
+ "type": "obstacle",
+ "typeConfidence": 0.6,
+ "reasons": [
+  "no stair/seat/ladder pattern in the geometry - treated as an obstacle (wall/hedge/fence/crate)"
+ ],
+ "source": "fence.glb",
+ "worldScale": 1,
+ "worldScaleSource": "no prior for this type: assumed 1 unit = 1 m",
+ "worldScaleConfidence": "unknown - YOU MUST SET worldScale",
+ "frame": "metres, Y up, origin = model origin, floor = Y of the lowest vertex (floorY)",
+ "floorY": 0,
+ "bounds": {
+  "min": [
+   -10.6381,
+   0,
+   -0.06
+  ],
+  "max": [
+   8.5481,
+   3.5,
+   11.4298
+  ],
+  "size": [
+   19.1862,
+   3.5,
+   11.4898
+  ]
+ },
+ "collisionProxyTriangles": 696,
+ "needsHumanCheck": [
+  "obstacle height depends entirely on worldScale: measure one real-world dimension and set worldScale",
+  "4 separate pieces detected: each is calibrated in calib.parts (obstacle = overall bounds)"
+ ],
+ "obstacle": {
+  "topHeight": 3.5,
+  "depth": 11.4898,
+  "length": 19.1862,
+  "depthAxis": "z",
+  "lengthAxis": "x",
+  "flatTop": false,
+  "topProfileAcrossDepth": [
+   [
+    0.6383,
+    3.5
+   ],
+   [
+    1.915,
+    -1000000000
+   ],
+   [
+    3.1916,
+    -1000000000
+   ],
+   [
+    4.4683,
+    -1000000000
+   ],
+   [
+    5.7449,
+    -1000000000
+   ],
+   [
+    7.0215,
+    -1000000000
+   ],
+   [
+    8.2982,
+    -1000000000
+   ],
+   [
+    9.5748,
+    -1000000000
+   ],
+   [
+    10.8515,
+    -1000000000
+   ]
+  ],
+  "bounds": {
+   "min": [
+    -10.6381,
+    0,
+    -0.06
+   ],
+   "max": [
+    8.5481,
+    3.5,
+    11.4298
+   ],
+   "size": [
+    19.1862,
+    3.5,
+    11.4898
+   ]
+  }
+ },
+ "parts": [
+  {
+   "id": "part_0",
+   "meshes": [
+    "Fance_4_fance_0"
+   ],
+   "obstacle": {
+    "topHeight": 3.5,
+    "depth": 0.12,
+    "length": 5.6693,
+    "depthAxis": "z",
+    "lengthAxis": "x",
+    "flatTop": false,
+    "bounds": {
+     "min": [
+      -10.6381,
+      0,
+      -0.06
+     ],
+     "max": [
+      -4.9688,
+      3.5,
+      0.06
+     ]
+    }
+   }
+  },
+  {
+   "id": "part_1",
+   "meshes": [
+    "Fance_3_fance_0"
+   ],
+   "obstacle": {
+    "topHeight": 3.5,
+    "depth": 0.12,
+    "length": 5.6693,
+    "depthAxis": "x",
+    "lengthAxis": "z",
+    "flatTop": false,
+    "bounds": {
+     "min": [
+      8.4281,
+      0,
+      5.7605
+     ],
+     "max": [
+      8.5481,
+      3.5,
+      11.4298
+     ]
+    }
+   }
+  },
+  {
+   "id": "part_2",
+   "meshes": [
+    "Fance_2_fance_0"
+   ],
+   "obstacle": {
+    "topHeight": 3.5,
+    "depth": 0.12,
+    "length": 5.6693,
+    "depthAxis": "x",
+    "lengthAxis": "z",
+    "flatTop": false,
+    "bounds": {
+     "min": [
+      8.4281,
+      0,
+      0.0894
+     ],
+     "max": [
+      8.5481,
+      3.5,
+      5.7588
+     ]
+    }
+   }
+  },
+  {
+   "id": "part_3",
+   "meshes": [
+    "Fance_1_fance_0",
+    "Fance_fance_0"
+   ],
+   "obstacle": {
+    "topHeight": 3.5,
+    "depth": 0.12,
+    "length": 11.314,
+    "depthAxis": "z",
+    "lengthAxis": "x",
+    "flatTop": true,
+    "bounds": {
+     "min": [
+      -2.8347,
+      0,
+      -0.06
+     ],
+     "max": [
+      8.4793,
+      3.5,
+      0.06
+     ]
+    }
+   }
+  }
+ ]
+}

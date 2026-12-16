@@ -8,16 +8,9 @@
 // For production, the draco3dgltf WASM + JS can be placed in /js/lib/ and loaded here.
 // This worker only fetches binary data; actual decoding happens on main thread via GLTFLoader.
 
-const CACHE = new Map();
-
 self.onmessage = async (e) => {
   const { id, url, type, opts } = e.data;
   try {
-    if (CACHE.has(url)) {
-      postMessage({ id, ok: true, data: CACHE.get(url), cached: true });
-      return;
-    }
-
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${url}`);
 
@@ -29,8 +22,10 @@ self.onmessage = async (e) => {
       finalBuf = stripGlbTextures(buf);
     }
 
-    CACHE.set(url, finalBuf);
-    postMessage({ id, ok: true, data: finalBuf, cached: false, size: finalBuf.byteLength });
+    // Transfer instead of structured-clone: a cloned 30 MB GLB doubles the
+    // worker's memory and pressures a 4 GB machine. Transferring detaches the
+    // buffer in this worker, so the worker keeps no cache and cannot leak.
+    postMessage({ id, ok: true, data: finalBuf, cached: false, size: finalBuf.byteLength }, [finalBuf]);
   } catch (err) {
     postMessage({ id, ok: false, error: err.message });
   }

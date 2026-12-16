@@ -22,12 +22,16 @@ import { prefetchPersistent } from './model-loader.js';
 const currentScene = new URLSearchParams(location.search).get('scene') || 'test.json';
 const SCENE_URL = './data/worlds/' + currentScene;
 
+// Every profile renders at native resolution (scale 1.0). Quality tiers still
+// change shadows, draw distance, anisotropy and effects, but never the render
+// resolution: sub-1.0 scaling + CSS upscale was what made the game look soft
+// and "broken". The adaptive scaler may only shave 15% under sustained load.
 const GRAPHICS_PROFILES = Object.freeze({
-  'ultra-low': { minScale: 0.50, maxScale: 0.50, startScale: 0.50, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'none', anisotropy: 1, adaptive: false },
-  low:         { minScale: 0.55, maxScale: 0.65, startScale: 0.65, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'none', anisotropy: 2, adaptive: true },
-  medium:      { minScale: 0.65, maxScale: 1.00, startScale: 0.85, maxDpr: 1.0, targetMs: 25.0, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
-  high:        { minScale: 0.60, maxScale: 1.00, startScale: 0.90, maxDpr: 1.25, targetMs: 20.0, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
-  ultra:       { minScale: 0.60, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 16.7, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
+  'ultra-low': { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'aces', anisotropy: 1, adaptive: true },
+  low:         { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'aces', anisotropy: 2, adaptive: true },
+  medium:      { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 25.0, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
+  high:        { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.25, targetMs: 20.0, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
+  ultra:       { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 16.7, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
 });
 
 class Game {
@@ -2140,19 +2144,25 @@ class Game {
     if (!profile?.adaptive || this.state === 'boot') return;
     // Do not use the simulation's 50 ms clamp. A 1 FPS frame must register as 1000 ms.
     const elapsed = Math.min(Math.max(Number(frameDt) || 0, 0), 1.5);
-    if (elapsed <= 0) return;
-    const frameMs = Math.min(elapsed * 1000, 1000);
+    if (elapsed <= 0 || document.hidden) return;
+    // A frame over 500 ms is a load hitch or a background tab, not steady load.
+    if (elapsed > 0.5) { this._resolutionSampleTime = 0; return; }
+    const frameMs = elapsed * 1000;
     this._frameTimeEMA += (frameMs - this._frameTimeEMA) * 0.12;
     this._resolutionSampleTime += elapsed;
     this._updateAdaptiveShadowFallback(elapsed, profile);
-    if (this._resolutionSampleTime < 0.75) return;
+    if (this._resolutionSampleTime < 1.0) return;
     this._resolutionSampleTime = 0;
-    const slow = this._frameTimeEMA > profile.targetMs * 1.12;
-    const fast = this._frameTimeEMA < profile.targetMs * 0.78;
+    const slow = this._frameTimeEMA > profile.targetMs * 1.15;
+    const fast = this._frameTimeEMA < profile.targetMs * 0.8;
+    // Require sustained overload/recovery before touching resolution. A single
+    // bad second (streaming a chunk, a grenade) must not change the image.
+    this._slowWindows = slow ? (this._slowWindows || 0) + 1 : 0;
+    this._fastWindows = fast ? (this._fastWindows || 0) + 1 : 0;
     let nextScale = this.renderScale;
-    if (slow) nextScale -= this._frameTimeEMA > profile.targetMs * 2 ? 0.10 : 0.05;
-    else if (fast) nextScale += 0.025;
-    const minScale = Math.min(profile.maxScale, this._adaptiveMinScale ?? profile.minScale);
+    if (this._slowWindows >= 2) { nextScale -= 0.05; this._slowWindows = 0; }
+    else if (this._fastWindows >= 5) { nextScale += 0.025; this._fastWindows = 0; }
+    const minScale = Math.max(0.85, Math.min(profile.maxScale, this._adaptiveMinScale ?? profile.minScale));
     nextScale = THREE.MathUtils.clamp(nextScale, minScale, profile.maxScale);
     if (Math.abs(nextScale - this.renderScale) >= 0.02) {
       this.renderScale = nextScale;
@@ -2253,9 +2263,9 @@ class Game {
     const profile = constrainedHigh
       ? {
           ...baseProfile,
-          minScale: 0.50,
-          maxScale: 0.85,
-          startScale: 0.72,
+          minScale: 0.85,
+          maxScale: 1.00,
+          startScale: 1.00,
           maxDpr: 1.0,
           targetMs: 33.3,
           shadowSize: 1024,
@@ -2266,10 +2276,12 @@ class Game {
     this.graphicsQuality = q;
     this.graphicsProfile = profile;
     // Keep selected visual quality; legacy/4 GB devices can scale down on measured overload.
-    this._adaptiveMinScale = q === 'medium' && (legacyGpu || memoryLimited) ? 0.50 : profile.minScale;
+    this._adaptiveMinScale = q === 'medium' && (legacyGpu || memoryLimited) ? 0.85 : profile.minScale;
     this._shadowFallbackActive = false;
     this._shadowOverloadTime = 0;
     this._shadowRecoveryTime = 0;
+    this._slowWindows = 0;
+    this._fastWindows = 0;
     this.profile.data.settings.quality = q;
     this.profile.save();
 

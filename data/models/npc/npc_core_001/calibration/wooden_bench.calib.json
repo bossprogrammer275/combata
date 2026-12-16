@@ -1,0 +1,60 @@
+{
+ "schema": "npc-prop-calibration/1",
+ "id": "wooden_bench",
+ "type": "seat",
+ "typeConfidence": 1,
+ "reasons": [
+  "best geometric match: seat (1.00)"
+ ],
+ "source": "wooden_bench.glb",
+ "worldScale": 0.00578031,
+ "worldScaleSource": "seat height: 77.850 model units -> 0.45 m (ok if the model is a normal bench/chair; confirm)",
+ "worldScaleConfidence": "inferred from a real-world prior - CONFIRM",
+ "frame": "metres, Y up, origin = model origin, floor = Y of the lowest vertex (floorY)",
+ "floorY": 0.0037,
+ "bounds": {
+  "min": [
+   -0.8619,
+   0.0037,
+   -0.4672
+  ],
+  "max": [
+   0.8659,
+   1.1029,
+   0.587
+  ],
+  "size": [
+   1.7278,
+   1.0993,
+   1.0542
+  ]
+ },
+ "collisionProxyTriangles": 2052,
+ "needsHumanCheck": [],
+ "seat": {
+  "surfaceHeight": 0.45,
+  "center": [
+   0.0004,
+   0.4537,
+   0.026
+  ],
+  "halfWidth": 0.8495,
+  "halfDepth": 0.2679,
+  "facing": [
+   0,
+   -1
+  ],
+  "backrestTop": 1.0993,
+  "seatSlots": "one slot per sitter: spaced >= 0.55 m along the seat width",
+  "slots": [
+   {
+    "id": "slot_0",
+    "x": -0.4243
+   },
+   {
+    "id": "slot_1",
+    "x": 0.4252
+   }
+  ]
+ }
+}

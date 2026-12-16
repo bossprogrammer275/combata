@@ -1,0 +1,155 @@
+{
+ "id": "ak47",
+ "source": "ak47.glb",
+ "unit": "metres",
+ "frame": "canonical gun frame: origin=right-palm grip point, +Z muzzle, +Y up, +X gun-left",
+ "model": {
+  "longestAxis": "x",
+  "muzzleDirModel": [
+   1,
+   0,
+   0
+  ],
+  "upDirModel": [
+   0,
+   1,
+   0
+  ],
+  "leftDirModel": [
+   0,
+   0,
+   -1
+  ],
+  "scale": 0.174212,
+  "gripPointModelSpace": [
+   0.0148,
+   -0.1792,
+   -1.1167
+  ],
+  "toCanonicalNote": "canonical = scale * [left.p, up.p, fwd.p] - gripPoint",
+  "realLengthMetres": 0.869
+ },
+ "anchors": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "foregripPalm": [
+   0,
+   0.0512,
+   0.2803
+  ],
+  "muzzle": [
+   -0.0026,
+   0.0923,
+   0.6262
+  ],
+  "buttPad": [
+   -0.0025,
+   0.0676,
+   -0.2428
+  ],
+  "rearSight": [
+   -0.0029,
+   0.1407,
+   0.0089
+  ],
+  "frontSight": [
+   -0.0026,
+   0.1353,
+   0.498
+  ],
+  "magBottom": [
+   -0.0026,
+   -0.0833,
+   0.1017
+  ],
+  "boreAtMuzzle": [
+   -0.0026,
+   0.0924,
+   0.6262
+  ]
+ },
+ "measured": {
+  "lengthM": 0.869,
+  "heightM": 0.2353,
+  "widthM": 0.0567,
+  "gripToForegripM": 0.3324,
+  "clipPalmSpanM": 0.285,
+  "handguardZRangeM": [
+   0.262,
+   0.394
+  ],
+  "foregripOnHandguard": true
+ },
+ "handheld": {
+  "bone": "RightHand",
+  "fitPose": "Rifle Aiming Idle @0s (rig scaled to 1.74 m)",
+  "posBoneFrameM": [
+   0,
+   0.07902,
+   -0.00067
+  ],
+  "quatBoneFrame": [
+   -0.416666,
+   -0.499261,
+   -0.549731,
+   0.524331
+  ]
+ },
+ "palm": {
+  "rightPalmOffsetFromRightHandBoneM": [
+   0,
+   0.07902,
+   -0.00067
+  ],
+  "leftPalmOffsetFromLeftHandBoneM": [
+   0,
+   0.07719,
+   -0.00088
+  ],
+  "definition": "mean(wrist, mean(index1,middle1,ring1,pinky1)) per hand, expressed in the hand bone frame (scale-free metres)"
+ },
+ "aimFit": {
+  "gripToRightPalmMm": 0,
+  "foregripToLeftPalmMm": 24.91,
+  "borePitchDeg": 0,
+  "boreYawLeftDeg": 10.48,
+  "buttToRightShoulderJointM": 0.152,
+  "buttPadWorld": [
+   -0.212,
+   1.421,
+   0.028
+  ],
+  "rearSightAboveHeadBoneM": 0.018,
+  "rearSightForwardOfHeadBoneM": 0.21,
+  "muzzleWorld": [
+   -0.054,
+   1.446,
+   0.882
+  ],
+  "note": "rear sight is expected a little below the eye; head bone sits at the skull base ~0.10 m below the eyes"
+ },
+ "sling": {
+  "bone": "Spine2",
+  "description": "rifle slung on the back, muzzle up and to the character's left; solved against the skin-evaluated body mesh",
+  "tiltDeg": 50,
+  "gripToRightShoulderM": 0.325,
+  "rollDeg": 90,
+  "minClearanceM": 0.022,
+  "muzzleHeightM": 1.567,
+  "buttHeightM": 0.993,
+  "posBoneFrameM": [
+   -0.14636,
+   -0.21278,
+   -0.1541
+  ],
+  "quatBoneFrame": [
+   -0.231543,
+   0.724673,
+   0.224121,
+   0.609103
+  ]
+ }
+}

@@ -12,6 +12,7 @@ import { validateReviewedTraversalProfile } from './js/traversal-physics.js';
 
 function getLanIp() {
   const nets = networkInterfaces();
+  console.log(nets)
   for (const name of Object.keys(nets)) {
     for (const net of nets[name] || []) {
       if (net.family === 'IPv4' && !net.internal) return net.address;
@@ -37,7 +38,7 @@ app.use(express.static(__dirname, {
 }));
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
- // Asset Lab persistence. Edits are kept separate from city map layout JSON.
+// Asset Lab persistence. Edits are kept separate from city map layout JSON.
 app.get('/api/asset-overrides', async (req, res) => {
   try { const parsed = JSON.parse(await readFile(ASSET_OVERRIDES_FILE, 'utf8')); res.json(parsed && parsed.assets ? parsed : { version: 1, assets: {} }); }
   catch (e) { if (e && e.code === 'ENOENT') return res.json({ version: 1, assets: {} }); res.status(500).json({ error: String(e) }); }
