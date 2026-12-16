@@ -274,7 +274,9 @@ export class WeaponSystem {
 
     // muzzle world position for tracer/flash origin
     const muzzlePos = new THREE.Vector3();
-    if (this.muzzle) this.muzzle.getWorldPosition(muzzlePos);
+    const bodyWeapon = game.player.char?.interactionRuntime?.weaponSystem;
+    if (game.player.firstPerson && this.muzzle) this.muzzle.getWorldPosition(muzzlePos);
+    else if (bodyWeapon?.armed) muzzlePos.copy(bodyWeapon.anchorWorld('muzzle'));
     else muzzlePos.copy(origin).addScaledVector(dir, 1);
 
     // explosive weapons (rocket) spawn a travelling warhead instead of a hitscan
