@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadNpcCoreBase, cloneNpcCoreModel, preloadNpcCoreAnimations } from './core-assets.js';
 import { NPC_PROFILES, NPC_SYSTEM_CONFIG } from './profile-registry.js';
 import { NpcAnimationController } from './animation-controller.js';
+import { NpcInteractionRuntime } from './interaction-runtime.js';
 
 export async function preloadNpcBase() {
   return loadNpcCoreBase();
@@ -19,6 +20,9 @@ export class NpcInstance {
     this.model = null;
     this.mixer = null;
     this.animation = null;
+    this.interactionRuntime = null;
+    this.interactionActive = false;
+    this.weaponActive = false;
     this.ready = this._build();
   }
   async _build() {
@@ -34,6 +38,23 @@ export class NpcInstance {
   }
   get currentAnimation() {
     return this.animation?.requestedAnimation || this.animation?.currentAnimation || '';
+  }
+  async playInteraction(assetRoot, request = {}, npcPosition = this.root.position) {
+    await this.ready;
+    if (!this.interactionRuntime) this.interactionRuntime = new NpcInteractionRuntime(this);
+    const plan = await this.interactionRuntime.createPlan(assetRoot, request, npcPosition);
+    if (!plan) return false;
+    this.animation.stop();
+    this.interactionActive = this.interactionRuntime.start(plan);
+    return this.interactionActive;
+  }
+  async toggleWeapon() {
+    await this.ready;
+    if (!this.interactionRuntime) this.interactionRuntime = new NpcInteractionRuntime(this);
+    const weapon = await this.interactionRuntime.prepareWeapon();
+    this.animation.stop();
+    this.weaponActive = true;
+    return weapon.toggle();
   }
   async play(key, options = {}) {
     await this.ready;
@@ -75,8 +96,21 @@ export class NpcInstance {
     if (!next.allowedActions.includes(this.currentAnimation)) this.play('idle', { loop: true });
     return true;
   }
-  update(dt) { this.animation?.update(dt); }
+  update(dt) {
+    if (this.interactionActive && this.interactionRuntime) {
+      this.interactionActive = this.interactionRuntime.update(dt);
+      if (!this.interactionActive && !this.weaponActive) this.animation?.play('idle', { loop: true });
+      return;
+    }
+    if (this.weaponActive && this.interactionRuntime) {
+      this.interactionRuntime.updateWeapon(dt);
+      return;
+    }
+    this.animation?.update(dt);
+  }
   dispose() {
+    this.interactionRuntime?.stop();
+    this.interactionActive = false;
     this.animation?.dispose();
     // Instance materials are unique; the base mesh geometry and textures are shared.
     this.model?.traverse((node) => {

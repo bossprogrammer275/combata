@@ -63,6 +63,7 @@ export class Civilian {
     this.activityT = 0;
     this.activityObject = null;
     this.activityTarget = null;
+    this._interactionTransition = null;
     this.socialPartner = null;
     this._traversal = null;
     this.traversalCooldown = 0;
@@ -84,6 +85,7 @@ export class Civilian {
     if (this.activityObject?.reservedBy === this) this.activityObject.reservedBy = null;
     this.activityObject = null;
     this.activityTarget = null;
+    this._interactionTransition = null;
   }
 
   _snapToAnchor(anchor) {
@@ -442,6 +444,7 @@ export class Civilian {
   }
 
   _finishActivity() {
+    this._interactionTransition = null;
     this._releaseObject();
     this.activity = "";
     this.activityT = 0;
@@ -452,6 +455,41 @@ export class Civilian {
 
   _updateActivity(dt, player) {
     if (!this.activity) return false;
+    if (this.activity === "seat_transition" || this.activity === "stand_transition") {
+      const transition = this._interactionTransition;
+      if (!transition) { this._finishActivity(); return true; }
+      if (transition.status === "failed") {
+        this._interactionTransition = null;
+        if (transition.action === "sit") {
+          const seat = this.activityObject;
+          this._snapToAnchor(seat?.sitPosition || this.activityTarget);
+          this.activity = "seated";
+          this.activityT = 6 + Math.random() * 10;
+          this.ch.play("sit_idle", { loop: true });
+        } else {
+          const seat = this.activityObject;
+          const exitAnchor = seat?.exitPosition || seat?.standPosition || seat?.approachPosition || this.activityTarget;
+          this._snapToAnchor(exitAnchor);
+          this._finishActivity();
+        }
+        return true;
+      }
+      this.ch.update(dt);
+      if (transition.status === "playing") {
+        this.pos.copy(this.root.position);
+        this.manager.physics?.setNpcControllerPosition?.(this.body, this.pos.x, this.pos.y, this.pos.z);
+        this.yaw = this.root.rotation.y - Math.PI;
+        if (!this.ch.interactionActive) {
+          this._interactionTransition = null;
+          if (transition.action === "sit") {
+            this.activity = "seated";
+            this.activityT = 6 + Math.random() * 10;
+            this.ch.play("sit_idle", { loop: true });
+          } else this._finishActivity();
+        }
+      }
+      return true;
+    }
     if (this.activity === "approach" && this.activityTarget) {
       const delta = this.activityTarget.clone().sub(this.pos);
       delta.y = 0;
@@ -468,8 +506,17 @@ export class Civilian {
         const kind = this.activityObject?.kind;
         if (kind === "seat") {
           const seat = this.activityObject;
-          this._snapToAnchor(seat.sitPosition || this.activityTarget);
           this.face(seat.position || this.activityTarget);
+          if (seat.assetRoot && seat.assetUrl) {
+            const transition = { action: "sit", status: "loading" };
+            this._interactionTransition = transition;
+            this.activity = "seat_transition";
+            this.ch.playInteraction(seat.assetRoot, { action: "sit", slot: 0 }, this.pos)
+              .then(ok => { if (this._interactionTransition === transition) transition.status = ok ? "playing" : "failed"; })
+              .catch(() => { if (this._interactionTransition === transition) transition.status = "failed"; });
+            return true;
+          }
+          this._snapToAnchor(seat.sitPosition || this.activityTarget);
           this.activity = "seated";
           this.activityT = 6 + Math.random() * 10;
           this.ch.play("sit_idle", { loop: true });
@@ -495,6 +542,15 @@ export class Civilian {
     this.activityT -= dt;
     if (this.activity === "seated" && this.activityT <= 0) {
       const seat = this.activityObject;
+      if (seat?.assetRoot && seat.assetUrl) {
+        const transition = { action: "stand", status: "loading" };
+        this._interactionTransition = transition;
+        this.activity = "stand_transition";
+        this.ch.playInteraction(seat.assetRoot, { action: "stand", slot: 0 }, this.pos)
+          .then(ok => { if (this._interactionTransition === transition) transition.status = ok ? "playing" : "failed"; })
+          .catch(() => { if (this._interactionTransition === transition) transition.status = "failed"; });
+        return true;
+      }
       const exitAnchor = seat?.exitPosition || seat?.standPosition || seat?.approachPosition || this.activityTarget;
       this._snapToAnchor(exitAnchor);
       this._finishActivity();

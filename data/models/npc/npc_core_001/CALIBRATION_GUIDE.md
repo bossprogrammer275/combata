@@ -46,3 +46,18 @@ Heights drive the resolver (`npc-interaction/resolver.js`, edit `LIMITS` if you 
 
 ## 6. Missing animations (create procedurally here; replace when you have clips)
 sit-down/stand-up, vault with hands, jump-grab mantle, stair walk, ladder mount/dismount, rifle draw/holster.
+
+
+## Runtime asset links (no asset copies)
+
+The interaction runtime reads props from their existing game locations. Do not copy or rename these files into the NPC folder.
+
+| Live game asset | Calibration | Reference measurement |
+|---|---|---|
+| `data/models/assets/others/wooden_bench.glb` | `calibration/wooden_bench.calib.json` | seat surface 0.45 m; overall height 1.099 m |
+| `data/models/assets/others/stair.glb` | `calibration/stair.calib.json` | 0.175 m rise, 0.2275 m run, 16 treads per flight |
+| `data/models/assets/others/hedge.glb` | `calibration/hedge.calib.json` | 1.00 m reference height |
+| `data/models/assets/others/fence_-_11mb.glb` | `calibration/fence.calib.json` | manually fitted to 1.50 m in the test world |
+| `data/models/npc/npc_core_001/models/low-poly_axl-47.glb` | `calibration/ak47.calib.json` | 0.869 m reference length (assumed; confirm) |
+
+The game stair placement uses a 6.462 m overall target height so its two flights retain the measured 0.175 m risers. Runtime interaction measurements are adjusted to the actual placed model scale, so scene-level scale changes remain aligned with the props.

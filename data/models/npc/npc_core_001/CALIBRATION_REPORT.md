@@ -13,14 +13,14 @@ Every value below was measured from the model geometry. Items marked **CONFIRM**
 ## fence  `fence.glb`
 
 - detected type: **obstacle** (confidence 0.6)
-- worldScale 1 m/unit — unknown - YOU MUST SET worldScale (no prior for this type: assumed 1 unit = 1 m)
-- size 19.19 x 3.50 x 11.49 m (x,y,z)
-- part_0 (Fance_4_fance_0): top 3.5 m, depth 0.12 m, length 5.6693 m
-- part_1 (Fance_3_fance_0): top 3.5 m, depth 0.12 m, length 5.6693 m
-- part_2 (Fance_2_fance_0): top 3.5 m, depth 0.12 m, length 5.6693 m
-- part_3 (Fance_1_fance_0, Fance_fance_0): top 3.5 m, depth 0.12 m, length 11.314 m
+- worldScale 0.428571 m/unit — manually calibrated to the 1.50 m installed test-world height
+- size 8.22 x 1.50 x 4.92 m (x,y,z)
+- part_0 (Fance_4_fance_0): top 1.50 m, depth 0.051 m, length 2.430 m
+- part_1 (Fance_3_fance_0): top 1.50 m, depth 0.051 m, length 2.430 m
+- part_2 (Fance_2_fance_0): top 1.50 m, depth 0.051 m, length 2.430 m
+- part_3 (Fance_1_fance_0, Fance_fance_0): top 1.50 m, depth 0.051 m, length 4.849 m
 - your collision proxies (696 triangles) were found and ignored for measuring
-- **CONFIRM**: obstacle height depends entirely on worldScale: measure one real-world dimension and set worldScale
+- Fence height is aligned to the current test-world placement. Verify panel placement and the climb/mantle clearance in the browser lab.
 - **CONFIRM**: 4 separate pieces detected: each is calibrated in calib.parts (obstacle = overall bounds)
 
 ## hedge  `hedge.glb`

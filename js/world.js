@@ -399,6 +399,8 @@ export class World {
       sitPosition: position.clone(),
       reservedBy: null,
       onPlayerInteract: typeof metadata.onPlayerInteract === "function" ? metadata.onPlayerInteract : null,
+      assetRoot: metadata.assetRoot || null,
+      assetUrl: metadata.assetUrl || '',
     };
     if (record.approachOffset) {
       const offset = record.approachOffset;
@@ -462,7 +464,11 @@ export class World {
       }
       const metadata = classify(node);
       if (!metadata) return;
-      const record = this.registerNpcInteractable(node, metadata);
+      const record = this.registerNpcInteractable(node, {
+        ...metadata,
+        assetRoot: model,
+        assetUrl: model.userData?.npcInteractionAssetUrl || '',
+      });
       if (record) registered.push(node);
     });
   }
@@ -1778,6 +1784,8 @@ export class World {
           });
         }
       }
+      model.userData.npcInteractionAssetUrl = a.url;
+      model.userData.npcInteractionWorldScale = model.scale.x;
       this._registerAssetNpcInteractables(model);
 
       // Enhance all materials for realism

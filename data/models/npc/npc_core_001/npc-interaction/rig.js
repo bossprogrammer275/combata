@@ -8,11 +8,14 @@ const norm = n => n.replace(/^mixamorig:?/, '');
 
 export class NPCRig {
   /** @param model FBXLoader result of Idle.fbx (skinned meshes + skeleton). */
-  constructor(model, { targetHeight = NPC_HEIGHT, sourceHeight = SOURCE_HEIGHT } = {}) {
+  constructor(model, { targetHeight = NPC_HEIGHT, sourceHeight = SOURCE_HEIGHT, root = null, mixer = null, scaleModel = true } = {}) {
     this.k = targetHeight / sourceHeight;
-    this.root = new THREE.Group(); this.root.name = 'npc_root_feet';
-    this.model = model; this.root.add(model); model.scale.setScalar(this.k);
-    this.mixer = new THREE.AnimationMixer(model);
+    this.root = root || new THREE.Group();
+    if (!root) this.root.name = 'npc_root_feet';
+    this.model = model;
+    if (model.parent !== this.root) this.root.add(model);
+    if (scaleModel) model.scale.setScalar(this.k);
+    this.mixer = mixer || new THREE.AnimationMixer(model);
     this.bones = {}; model.traverse(o => { if (o.isBone && /^mixamorig/.test(o.name)) this.bones[norm(o.name)] ??= o; });
     this.skinned = []; model.traverse(o => { if (o.isSkinnedMesh) this.skinned.push(o); });
     this.clips = {};        // role -> prepared clip

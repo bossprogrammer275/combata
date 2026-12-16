@@ -1,0 +1,36 @@
+{
+  "schema": "npc-interaction-assets/1",
+  "units": "metres",
+  "props": [
+    {
+      "asset": "data/models/assets/others/wooden_bench.glb",
+      "calibration": "calibration/wooden_bench.calib.json",
+      "reference": "seat surface 0.45 m; overall height 1.099 m",
+      "calibrated": true
+    },
+    {
+      "asset": "data/models/assets/others/stair.glb",
+      "calibration": "calibration/stair.calib.json",
+      "reference": "0.175 m rise; 0.2275 m run; two 16-tread flights; 6.462 m overall",
+      "calibrated": true
+    },
+    {
+      "asset": "data/models/assets/others/hedge.glb",
+      "calibration": "calibration/hedge.calib.json",
+      "reference": "1.00 m reference height",
+      "calibrated": true
+    },
+    {
+      "asset": "data/models/assets/others/fence_-_11mb.glb",
+      "calibration": "calibration/fence.calib.json",
+      "reference": "1.50 m installed test-world height; 0.428571 m per source unit",
+      "calibrated": true
+    }
+  ],
+  "weapon": {
+    "asset": "data/models/npc/npc_core_001/models/low-poly_axl-47.glb",
+    "calibration": "calibration/ak47.calib.json",
+    "referenceLengthM": 0.869,
+    "lengthAssumed": true
+  }
+}
