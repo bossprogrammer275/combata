@@ -56,6 +56,11 @@ export class NpcInstance {
     this.weaponActive = true;
     return weapon.toggle();
   }
+  cancelInteraction() {
+    this.interactionRuntime?.cancelPlan();
+    this.interactionActive = false;
+    if (!this.weaponActive) this.animation?.play('idle', { loop: true });
+  }
   async play(key, options = {}) {
     await this.ready;
     const aliases = { fall_death: 'death_candidate', jump: 'jump_idle', crouch: 'crouch_idle',

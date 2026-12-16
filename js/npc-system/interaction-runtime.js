@@ -182,6 +182,10 @@ export class NpcInteractionRuntime {
     return true;
   }
 
+  cancelPlan() {
+    this.activePlan = null;
+  }
+
   update(dt) {
     if (!this.activePlan) return false;
     this.elapsed = Math.min(this.activePlan.duration, this.elapsed + Math.max(0, dt));

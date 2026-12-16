@@ -471,6 +471,15 @@ export class World {
       });
       if (record) registered.push(node);
     });
+    const sourceUrl = model.userData?.npcInteractionAssetUrl || '';
+    if (!registered.length) {
+      let kind = null;
+      let label = '';
+      if (/wooden_bench[.]glb$/i.test(sourceUrl)) { kind = 'seat'; label = 'BENCH'; }
+      else if (/stair[.]glb$/i.test(sourceUrl)) { kind = 'stairs'; label = 'STAIRS'; }
+      else if (/(hedge[.]glb|fence[^/]*[.]glb)$/i.test(sourceUrl)) { kind = 'prop'; label = 'OBSTACLE'; }
+      if (kind) this.registerNpcInteractable(model, { kind, label, assetRoot: model, assetUrl: sourceUrl });
+    }
   }
 
   nearestNpcInteractable(position, radius = 2.5) {

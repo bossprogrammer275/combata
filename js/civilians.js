@@ -82,6 +82,7 @@ export class Civilian {
   }
 
   _releaseObject() {
+    if (this._interactionTransition) this.ch.cancelInteraction?.();
     if (this.activityObject?.reservedBy === this) this.activityObject.reservedBy = null;
     this.activityObject = null;
     this.activityTarget = null;
@@ -466,12 +467,12 @@ export class Civilian {
           this.activity = "seated";
           this.activityT = 6 + Math.random() * 10;
           this.ch.play("sit_idle", { loop: true });
-        } else {
+        } else if (transition.action === "stand") {
           const seat = this.activityObject;
           const exitAnchor = seat?.exitPosition || seat?.standPosition || seat?.approachPosition || this.activityTarget;
           this._snapToAnchor(exitAnchor);
           this._finishActivity();
-        }
+        } else this._finishActivity();
         return true;
       }
       this.ch.update(dt);
@@ -504,22 +505,29 @@ export class Civilian {
         this.root.position.copy(this.pos);
         this.face(this.activityObject?.position || this.activityTarget);
         const kind = this.activityObject?.kind;
-        if (kind === "seat") {
+        if (kind === "seat" || kind === "stairs" || kind === "prop") {
           const seat = this.activityObject;
-          this.face(seat.position || this.activityTarget);
-          if (seat.assetRoot && seat.assetUrl) {
-            const transition = { action: "sit", status: "loading" };
+          const knownCalibratedAsset = /(wooden_bench[.]glb|stair[.]glb|hedge[.]glb|fence[^/]*[.]glb)$/i.test(seat.assetUrl || '');
+          if (seat.assetRoot && knownCalibratedAsset) {
+            const interactionAction = kind === "seat" ? "sit" : kind === "stairs" ? "up" : "cross";
+            const transitionAction = kind === "seat" ? "sit" : "traverse";
+            const transition = { action: transitionAction, status: "loading" };
             this._interactionTransition = transition;
-            this.activity = "seat_transition";
-            this.ch.playInteraction(seat.assetRoot, { action: "sit", slot: 0 }, this.pos)
+            this.activity = transitionAction === "sit" ? "seat_transition" : "stand_transition";
+            this.ch.playInteraction(seat.assetRoot, { action: interactionAction, slot: 0, flight: 0 }, this.pos)
               .then(ok => { if (this._interactionTransition === transition) transition.status = ok ? "playing" : "failed"; })
               .catch(() => { if (this._interactionTransition === transition) transition.status = "failed"; });
             return true;
           }
-          this._snapToAnchor(seat.sitPosition || this.activityTarget);
-          this.activity = "seated";
-          this.activityT = 6 + Math.random() * 10;
-          this.ch.play("sit_idle", { loop: true });
+          if (kind === "seat") {
+            this._snapToAnchor(seat.sitPosition || this.activityTarget);
+            this.activity = "seated";
+            this.activityT = 6 + Math.random() * 10;
+            this.ch.play("sit_idle", { loop: true });
+          } else {
+            this._finishActivity();
+            return true;
+          }
         } else {
           this.activity = "using";
           this.activityT = kind === "phone" ? 4.2 : 3.4;
@@ -1000,7 +1008,7 @@ export class Civilians {
     let best = null, bestDistance = maxDistance;
     for (const object of objects) {
       if (!object?.mesh?.visible || object.reservedBy || !object.position) continue;
-      if (!["seat", "phone", "counter", "vending", "atm", "workstation", "shop", "door", "shelter", "prop"].includes(object.kind)) continue;
+      if (!["seat", "stairs", "phone", "counter", "vending", "atm", "workstation", "shop", "door", "shelter", "prop"].includes(object.kind)) continue;
       object.mesh.updateWorldMatrix(true, false);
       object.mesh.getWorldPosition(object.position);
       const distance = Math.hypot(object.position.x - position.x, object.position.z - position.z);
