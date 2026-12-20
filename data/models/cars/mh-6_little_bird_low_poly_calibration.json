@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "kind": "open-world-asset-calibration",
+  "generator": {
+    "id": "open-world-unified-asset-calibrator",
+    "version": 1
+  },
+  "generatedAt": "2026-12-20T19:27:23.846Z",
+  "source": {
+    "assetUrl": "data/models/cars/mh-6_little_bird_low_poly.glb",
+    "fileName": "mh-6_little_bird_low_poly.glb",
+    "format": "glb",
+    "bytes": 844704,
+    "sha256": "6c206cdfff3e7856fdd0b5dfe0de3e4b79551373abdbb7db4173f40037f57968"
+  },
+  "coordinateSpace": "model-local-after-source-node-transforms",
+  "units": {
+    "worldConvention": "one game-world unit equals one metre",
+    "sourceUnitStatus": "unverified",
+    "sourceDimensionsRequirePhysicalReference": true,
+    "noAutomaticRescale": true
+  },
+  "bounds": {
+    "min": [
+      -1.2500000000000004,
+      -0.46680200099945096,
+      -1.1848740577697758
+    ],
+    "max": [
+      1.2500000000000004,
+      0.46680200099945096,
+      1.1848740577697758
+    ],
+    "size": [
+      2.500000000000001,
+      0.9336040019989019,
+      2.3697481155395517
+    ]
+  },
+  "collision": {
+    "generator": "process-glbs-triangle-grid-v2",
+    "mode": "dynamic-vehicle-runtime",
+    "coordinateSpace": "model-local",
+    "boxes": [],
+    "boxCount": 0,
+    "nativeProxies": [],
+    "nativeProxyCount": 0,
+    "nativeProxyAuthority": null,
+    "excludedDriveableMeshKeys": [],
+    "exactSurfacePhysics": false,
+    "sourceSha256": "6c206cdfff3e7856fdd0b5dfe0de3e4b79551373abdbb7db4173f40037f57968"
+  },
+  "road": null,
+  "bridge": null,
+  "components": [],
+  "interactions": [],
+  "traversal": [],
+  "vehicle": {
+    "collisionAuthority": "js/vehicles.js dynamic body and wheel hardpoint classifier",
+    "dynamicBodyBoxesGeneratedHere": false,
+    "driverSeatCandidateId": null,
+    "meshInventory": [
+      {
+        "nodeKey": "Sketchfab_model[0]/MH-6_Little_Birdobjcleanermaterialmergergles[0]/Object_2[0]",
+        "nodePath": "Sketchfab_model / MH-6_Little_Birdobjcleanermaterialmergergles / Object_2",
+        "name": "Object_2",
+        "dimensions": [
+          2.500000000000001,
+          0.9336040019989019,
+          2.3697481155395517
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "boundsMin": [
+          -1.2500000000000004,
+          -0.46680200099945096,
+          -1.1848740577697758
+        ],
+        "boundsMax": [
+          1.2500000000000004,
+          0.46680200099945096,
+          1.1848740577697758
+        ],
+        "vertexCount": 10270,
+        "triangleCount": 7656,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/MH-6_Little_Birdobjcleanermaterialmergergles[0]/Object_3[1]",
+        "nodePath": "Sketchfab_model / MH-6_Little_Birdobjcleanermaterialmergergles / Object_3",
+        "name": "Object_3",
+        "dimensions": [
+          0.4896800071001055,
+          0.4672199934720994,
+          0.4953650087118152
+        ],
+        "center": [
+          -0.32524200528860103,
+          -0.023548997938632896,
+          -0.3580755069851875
+        ],
+        "boundsMin": [
+          -0.5700820088386538,
+          -0.2571589946746826,
+          -0.6057580113410951
+        ],
+        "boundsMax": [
+          -0.0804020017385483,
+          0.21006099879741683,
+          -0.11039300262927988
+        ],
+        "vertexCount": 1276,
+        "triangleCount": 2120,
+        "collisionProxy": false
+      }
+    ],
+    "seatCandidates": [],
+    "doorCandidates": [],
+    "candidates": [],
+    "note": "Seat centres, door hinges and entry clearances are review-only candidates until confirmed against rendered geometry."
+  },
+  "review": {
+    "status": "approved",
+    "approved": true,
+    "outstanding": [],
+    "preservedManualReview": false
+  },
+  "scan": {
+    "meshCount": 2,
+    "collisionBoxCount": 0,
+    "collisionStats": {
+      "boxes": 5201,
+      "subdividedMeshes": 2,
+      "skippedUnrasterizableMeshes": 0,
+      "skippedBySemanticPolicy": 0,
+      "adaptiveSubdividedMeshes": 0,
+      "largestAdaptiveCellSize": 0.01867208003997804
+    }
+  },
+  "manualOverrides": {}
+}

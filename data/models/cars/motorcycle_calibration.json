@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "kind": "open-world-asset-calibration",
+  "generator": {
+    "id": "open-world-unified-asset-calibrator",
+    "version": 1
+  },
+  "generatedAt": "2026-12-20T19:27:23.977Z",
+  "source": {
+    "assetUrl": "data/models/cars/motorcycle.glb",
+    "fileName": "motorcycle.glb",
+    "format": "glb",
+    "bytes": 10671368,
+    "sha256": "a8ea18fafa66a5ed7806a8142f3f8dbab4eb03ca20c8903c747dceea108374dd"
+  },
+  "coordinateSpace": "model-local-after-source-node-transforms",
+  "units": {
+    "worldConvention": "one game-world unit equals one metre",
+    "sourceUnitStatus": "unverified",
+    "sourceDimensionsRequirePhysicalReference": true,
+    "noAutomaticRescale": true
+  },
+  "bounds": {
+    "min": [
+      -0.31591420194997966,
+      -0.7434262183849929,
+      -1.20181158454392
+    ],
+    "max": [
+      0.31591420194997966,
+      0.7434262097611989,
+      1.20181158454392
+    ],
+    "size": [
+      0.6318284038999593,
+      1.4868524281461917,
+      2.40362316908784
+    ]
+  },
+  "collision": {
+    "generator": "process-glbs-triangle-grid-v2",
+    "mode": "dynamic-vehicle-runtime",
+    "coordinateSpace": "model-local",
+    "boxes": [],
+    "boxCount": 0,
+    "nativeProxies": [],
+    "nativeProxyCount": 0,
+    "nativeProxyAuthority": null,
+    "excludedDriveableMeshKeys": [],
+    "exactSurfacePhysics": false,
+    "sourceSha256": "a8ea18fafa66a5ed7806a8142f3f8dbab4eb03ca20c8903c747dceea108374dd"
+  },
+  "road": null,
+  "bridge": null,
+  "components": [],
+  "interactions": [],
+  "traversal": [],
+  "vehicle": {
+    "collisionAuthority": "js/vehicles.js dynamic body and wheel hardpoint classifier",
+    "dynamicBodyBoxesGeneratedHere": false,
+    "driverSeatCandidateId": null,
+    "meshInventory": [
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Main[0]/defaultMaterial[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Main / defaultMaterial",
+        "name": "defaultMaterial",
+        "dimensions": [
+          0.34116065890637515,
+          0.7888247104608535,
+          1.8330667071224824
+        ],
+        "center": [
+          0,
+          0.13564185886763888,
+          0.07276912743748803
+        ],
+        "boundsMin": [
+          -0.17058032945318757,
+          -0.25877049636278787,
+          -0.8437642261237532
+        ],
+        "boundsMax": [
+          0.17058032945318757,
+          0.5300542140980656,
+          0.9893024809987293
+        ],
+        "vertexCount": 1997,
+        "triangleCount": 3264,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Wheels[1]/defaultMaterial_1[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Wheels / defaultMaterial_1",
+        "name": "defaultMaterial_1",
+        "dimensions": [
+          0.1454121097653891,
+          0.6569361009508187,
+          2.3273657797371294
+        ],
+        "center": [
+          -6.044080835820864e-8,
+          -0.41495816790958356,
+          -0.03812869467535518
+        ],
+        "boundsMin": [
+          -0.0727061153235029,
+          -0.7434262183849929,
+          -1.20181158454392
+        ],
+        "boundsMax": [
+          0.07270599444188619,
+          -0.08649011743417426,
+          1.1255541951932095
+        ],
+        "vertexCount": 3448,
+        "triangleCount": 5120,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Main2[2]/defaultMaterial_2[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Main2 / defaultMaterial_2",
+        "name": "defaultMaterial_2",
+        "dimensions": [
+          0.5160747107233661,
+          0.934104529905209,
+          2.1160573475765334
+        ],
+        "center": [
+          0,
+          0.06353315919386576,
+          -0.04776299233729531
+        ],
+        "boundsMin": [
+          -0.25803735536168304,
+          -0.4035191057587387,
+          -1.105791666125562
+        ],
+        "boundsMax": [
+          0.25803735536168304,
+          0.5305854241464703,
+          1.0102656814509714
+        ],
+        "vertexCount": 11433,
+        "triangleCount": 19552,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Engine1[3]/defaultMaterial_3[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Engine1 / defaultMaterial_3",
+        "name": "defaultMaterial_3",
+        "dimensions": [
+          0.25966100142064263,
+          0.4507374312008302,
+          1.1242911042776185
+        ],
+        "center": [
+          0,
+          -0.2939424979918283,
+          0.06508469114767729
+        ],
+        "boundsMin": [
+          -0.12983050071032132,
+          -0.5193112135922434,
+          -0.497060860991132
+        ],
+        "boundsMax": [
+          0.12983050071032132,
+          -0.0685737823914132,
+          0.6272302432864866
+        ],
+        "vertexCount": 7099,
+        "triangleCount": 10904,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Black[4]/defaultMaterial_4[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Black / defaultMaterial_4",
+        "name": "defaultMaterial_4",
+        "dimensions": [
+          0.29050189541544924,
+          1.14123552058272,
+          2.1200509270790744
+        ],
+        "center": [
+          0,
+          -0.06764997157240776,
+          -0.03445591990204533
+        ],
+        "boundsMin": [
+          -0.14525094770772462,
+          -0.6382677318637677,
+          -1.0944813834415825
+        ],
+        "boundsMax": [
+          0.14525094770772462,
+          0.5029677887189522,
+          1.0255695436374919
+        ],
+        "vertexCount": 12406,
+        "triangleCount": 13868,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Glass[5]/defaultMaterial_5[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Glass / defaultMaterial_5",
+        "name": "defaultMaterial_5",
+        "dimensions": [
+          0.45541928824741973,
+          0.29044182213730274,
+          0.21418808989085403
+        ],
+        "center": [
+          0,
+          0.5032718545017671,
+          -0.6680551697601447
+        ],
+        "boundsMin": [
+          -0.22770964412370986,
+          0.35805094343311583,
+          -0.7751492147055717
+        ],
+        "boundsMax": [
+          0.22770964412370986,
+          0.6484927655704186,
+          -0.5609611248147177
+        ],
+        "vertexCount": 394,
+        "triangleCount": 704,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Shiny[6]/defaultMaterial_6[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Shiny / defaultMaterial_6",
+        "name": "defaultMaterial_6",
+        "dimensions": [
+          0.6318284038999593,
+          1.2592846396944655,
+          2.1300764058199335
+        ],
+        "center": [
+          0,
+          0.11378388991396621,
+          0.13677338163395314
+        ],
+        "boundsMin": [
+          -0.31591420194997966,
+          -0.5158584299332665,
+          -0.9282648212760136
+        ],
+        "boundsMax": [
+          0.31591420194997966,
+          0.7434262097611989,
+          1.20181158454392
+        ],
+        "vertexCount": 12296,
+        "triangleCount": 15488,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Collada_visual_scene_group[0]/Lights[7]/defaultMaterial_7[0]",
+        "nodePath": "Sketchfab_model / Collada_visual_scene_group / Lights / defaultMaterial_7",
+        "name": "defaultMaterial_7",
+        "dimensions": [
+          0.35145296746330246,
+          0.23059888145710558,
+          1.9698785265986531
+        ],
+        "center": [
+          0,
+          0.24816446638510964,
+          0.18965248662630052
+        ],
+        "boundsMin": [
+          -0.17572648373165123,
+          0.13286502565655686,
+          -0.795286776673026
+        ],
+        "boundsMax": [
+          0.17572648373165123,
+          0.36346390711366244,
+          1.174591749925627
+        ],
+        "vertexCount": 710,
+        "triangleCount": 1008,
+        "collisionProxy": false
+      }
+    ],
+    "seatCandidates": [],
+    "doorCandidates": [],
+    "candidates": [],
+    "note": "Seat centres, door hinges and entry clearances are review-only candidates until confirmed against rendered geometry."
+  },
+  "review": {
+    "status": "approved",
+    "approved": true,
+    "outstanding": [],
+    "preservedManualReview": false
+  },
+  "scan": {
+    "meshCount": 8,
+    "collisionBoxCount": 0,
+    "collisionStats": {
+      "boxes": 4212,
+      "subdividedMeshes": 7,
+      "skippedUnrasterizableMeshes": 0,
+      "skippedBySemanticPolicy": 1,
+      "adaptiveSubdividedMeshes": 0,
+      "largestAdaptiveCellSize": 0.029737048562923835
+    }
+  },
+  "manualOverrides": {}
+}

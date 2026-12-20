@@ -1,0 +1,3085 @@
+{
+  "schemaVersion": 1,
+  "kind": "open-world-asset-calibration",
+  "generator": {
+    "id": "open-world-unified-asset-calibrator",
+    "version": 1
+  },
+  "generatedAt": "2026-12-20T19:27:23.773Z",
+  "source": {
+    "assetUrl": "data/models/cars/iveco_daily_van_2014.glb",
+    "fileName": "iveco_daily_van_2014.glb",
+    "format": "glb",
+    "bytes": 18586308,
+    "sha256": "280b90686e7f416aa3f90d63b26167a5664c80b4a1353a424f078357788ec08c"
+  },
+  "coordinateSpace": "model-local-after-source-node-transforms",
+  "units": {
+    "worldConvention": "one game-world unit equals one metre",
+    "sourceUnitStatus": "unverified",
+    "sourceDimensionsRequirePhysicalReference": true,
+    "noAutomaticRescale": true
+  },
+  "bounds": {
+    "min": [
+      -1.621754304876454,
+      -0.5677443854269892,
+      -3.3145843587536117
+    ],
+    "max": [
+      1.6217542667294822,
+      2.1773838843989983,
+      3.9856477990974213
+    ],
+    "size": [
+      3.243508571605936,
+      2.7451282698259876,
+      7.300232157851033
+    ]
+  },
+  "collision": {
+    "generator": "process-glbs-triangle-grid-v2",
+    "mode": "dynamic-vehicle-runtime",
+    "coordinateSpace": "model-local",
+    "boxes": [],
+    "boxCount": 0,
+    "nativeProxies": [],
+    "nativeProxyCount": 0,
+    "nativeProxyAuthority": null,
+    "excludedDriveableMeshKeys": [],
+    "exactSurfacePhysics": false,
+    "sourceSha256": "280b90686e7f416aa3f90d63b26167a5664c80b4a1353a424f078357788ec08c"
+  },
+  "road": null,
+  "bridge": null,
+  "components": [
+    {
+      "id": "component-001-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-window-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Window_0",
+      "name": "Front_door_R_Window_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.2098326746411763,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "max": [
+          -1.1373141606752384,
+          1.961842836398418,
+          2.273922049241019
+        ],
+        "size": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448658305809083
+        ],
+        "center": [
+          -1.1735734176582073,
+          1.5484927594253541,
+          1.701489133950565
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-002-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Other_0",
+      "name": "Front_door_R_Other_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.2824241572076636,
+          0.6983165203411161,
+          1.0887522644828493
+        ],
+        "max": [
+          -1.2413464221057344,
+          0.9675911973210152,
+          1.2396331510029768
+        ],
+        "size": [
+          0.041077735101929136,
+          0.26927467697989904,
+          0.15088088652012743
+        ],
+        "center": [
+          -1.261885289656699,
+          0.8329538588310657,
+          1.164192707742913
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-003-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-front-door-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Front_door_0",
+      "name": "Front_door_R_Front_door_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.621754304876454,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "max": [
+          -1.0104521716285007,
+          2.106420622473493,
+          2.5250873799975047
+        ],
+        "size": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956213080371619
+        ],
+        "center": [
+          -1.3161032382524773,
+          0.9352660923764233,
+          1.7772767259789237
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-004-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-front-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Front_door_0",
+      "name": "Front_door_L_Front_door_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          1.0104521334815288,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "max": [
+          1.6217542667294822,
+          2.106420622473493,
+          2.5250873007233285
+        ],
+        "size": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956212287629858
+        ],
+        "center": [
+          1.3161032001055055,
+          0.9352660923764233,
+          1.7772766863418357
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-005-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Other_0",
+      "name": "Front_door_L_Other_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          1.2413463934955056,
+          0.6983165203411161,
+          1.0887521118949621
+        ],
+        "max": [
+          1.2824241280013884,
+          0.9675911973210152,
+          1.2396330747090332
+        ],
+        "size": [
+          0.04107773450588281,
+          0.26927467697989904,
+          0.15088096281407104
+        ],
+        "center": [
+          1.261885260748447,
+          0.8329538588310657,
+          1.1641925933019976
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-006-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-window-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Window_0",
+      "name": "Front_door_L_Window_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          1.1373141320650095,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "max": [
+          1.2098326460309474,
+          1.961842836398418,
+          2.2739219729470754
+        ],
+        "size": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448657542869647
+        ],
+        "center": [
+          1.1735733890479785,
+          1.5484927594253541,
+          1.701489095803593
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-007-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-symmetry-2-2-wheel-0-wheel-wheel-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Symmetry_2[2]/Wheel[0]/Wheel_Wheel_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Symmetry_2 / Wheel / Wheel_Wheel_0",
+      "name": "Wheel_Wheel_0",
+      "sectionId": null,
+      "role": "vehicle-wheel",
+      "kind": "wheel",
+      "confidence": 0.78,
+      "detection": "node-name-and-wheel-geometry",
+      "bounds": {
+        "min": [
+          -1.3067330630378704,
+          -0.5677443854269892,
+          -2.44854410420632
+        ],
+        "max": [
+          1.3067330650700457,
+          0.37893543350095804,
+          3.120716406686981
+        ],
+        "size": [
+          2.613466128107916,
+          0.9466798189279473,
+          5.569260510893301
+        ],
+        "center": [
+          1.0160876584563994e-9,
+          -0.0944044759630156,
+          0.33608615124033037
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-wheel",
+        "accepted": false,
+        "requiredAnchors": [
+          "axle",
+          "radius",
+          "steeringAxis"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-008-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-back-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Back_door_0",
+      "name": "Back_door_2_Back_door_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.0685923766659409,
+          -0.003543558041522843,
+          -3.072477791775513
+        ],
+        "max": [
+          0,
+          2.084080191759462,
+          -2.9242855372067034
+        ],
+        "size": [
+          1.0685923766659409,
+          2.0876237498009846,
+          0.14819225456880947
+        ],
+        "center": [
+          -0.5342961883329704,
+          1.0402683168589695,
+          -2.998381664491108
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-009-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Other_0",
+      "name": "Back_door_2_Other_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -0.23524444054265814,
+          0.6178823332961869,
+          -3.0927607798704315
+        ],
+        "max": [
+          -0.08680015369951377,
+          0.8828940766402908,
+          -3.055445197475435
+        ],
+        "size": [
+          0.14844428684314437,
+          0.26501174334410393,
+          0.03731558239499666
+        ],
+        "center": [
+          -0.16102229712108596,
+          0.7503882049682389,
+          -3.074102988672933
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-010-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-body-exterior-1-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Body_exterior_1_0",
+      "name": "Back_door_2_Body_exterior_1_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.1113117303406055,
+          0.11525154094580836,
+          -3.0667448979598664
+        ],
+        "max": [
+          -0.9562346340067389,
+          1.9379386850162135,
+          -3.0045246424259684
+        ],
+        "size": [
+          0.15507709633386657,
+          1.822687144070405,
+          0.06222025553389798
+        ],
+        "center": [
+          -1.0337731821736722,
+          1.026595112981011,
+          -3.0356347701929174
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-011-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-back-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_1 / Back_door_1_Back_door_0",
+      "name": "Back_door_1_Back_door_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          0,
+          -0.003543548504779892,
+          -3.08525819558073
+        ],
+        "max": [
+          1.0685923520790255,
+          2.0840800773185464,
+          -2.9242857470150483
+        ],
+        "size": [
+          1.0685923520790255,
+          2.0876236258233263,
+          0.1609724485656816
+        ],
+        "center": [
+          0.5342961760395127,
+          1.0402682644068832,
+          -3.004771971297889
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-012-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-body-exterior-1-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_1 / Back_door_1_Body_exterior_1_0",
+      "name": "Back_door_1_Body_exterior_1_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          0.9562346053965101,
+          0.11525153856162262,
+          -3.066745110152397
+        ],
+        "max": [
+          1.111311706498748,
+          1.9379386468692417,
+          -3.0045248552145454
+        ],
+        "size": [
+          0.15507710110223805,
+          1.822687108307619,
+          0.06222025493785166
+        ],
+        "center": [
+          1.033773155947629,
+          1.0265950927154321,
+          -3.0356349826834714
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-013-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-lateral-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Lateral_door / Lateral_door_Lateral_door_0",
+      "name": "Lateral_door_Lateral_door_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.286760434953262,
+          -0.22807175126511403,
+          -0.7592458936740627
+        ],
+        "max": [
+          -1.0663336706235924,
+          2.102169514398957,
+          1.0299559407318541
+        ],
+        "size": [
+          0.22042676432966957,
+          2.330241265664071,
+          1.7892018344059168
+        ],
+        "center": [
+          -1.1765470527884272,
+          0.9370488815669216,
+          0.13535502352889572
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-014-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+      "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Lateral_door / Lateral_door_Other_0",
+      "name": "Lateral_door_Other_0",
+      "sectionId": null,
+      "role": "door-panel",
+      "kind": "door",
+      "confidence": 0.86,
+      "detection": "node-name",
+      "bounds": {
+        "min": [
+          -1.2847617434390983,
+          0.6983165108043732,
+          0.7715913981588614
+        ],
+        "max": [
+          -1.2436840113174013,
+          0.9675911401005575,
+          0.9224723323627035
+        ],
+        "size": [
+          0.041077732121697075,
+          0.2692746292961843,
+          0.1508809342038422
+        ],
+        "center": [
+          -1.2642228773782498,
+          0.8329538254524653,
+          0.8470318652607824
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-door",
+        "accepted": false,
+        "requiredAnchors": [
+          "hinge",
+          "hingeAxis",
+          "handle",
+          "entry",
+          "exit",
+          "closedTransform",
+          "openRange"
+        ]
+      },
+      "runtimeEnabled": false
+    }
+  ],
+  "interactions": [
+    {
+      "componentId": "component-001-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-window-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.2098326746411763,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "max": [
+          -1.1373141606752384,
+          1.961842836398418,
+          2.273922049241019
+        ],
+        "size": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448658305809083
+        ],
+        "center": [
+          -1.1735734176582073,
+          1.5484927594253541,
+          1.701489133950565
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-002-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.2824241572076636,
+          0.6983165203411161,
+          1.0887522644828493
+        ],
+        "max": [
+          -1.2413464221057344,
+          0.9675911973210152,
+          1.2396331510029768
+        ],
+        "size": [
+          0.041077735101929136,
+          0.26927467697989904,
+          0.15088088652012743
+        ],
+        "center": [
+          -1.261885289656699,
+          0.8329538588310657,
+          1.164192707742913
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-003-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-front-door-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.621754304876454,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "max": [
+          -1.0104521716285007,
+          2.106420622473493,
+          2.5250873799975047
+        ],
+        "size": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956213080371619
+        ],
+        "center": [
+          -1.3161032382524773,
+          0.9352660923764233,
+          1.7772767259789237
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-004-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-front-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          1.0104521334815288,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "max": [
+          1.6217542667294822,
+          2.106420622473493,
+          2.5250873007233285
+        ],
+        "size": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956212287629858
+        ],
+        "center": [
+          1.3161032001055055,
+          0.9352660923764233,
+          1.7772766863418357
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-005-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          1.2413463934955056,
+          0.6983165203411161,
+          1.0887521118949621
+        ],
+        "max": [
+          1.2824241280013884,
+          0.9675911973210152,
+          1.2396330747090332
+        ],
+        "size": [
+          0.04107773450588281,
+          0.26927467697989904,
+          0.15088096281407104
+        ],
+        "center": [
+          1.261885260748447,
+          0.8329538588310657,
+          1.1641925933019976
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-006-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-window-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          1.1373141320650095,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "max": [
+          1.2098326460309474,
+          1.961842836398418,
+          2.2739219729470754
+        ],
+        "size": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448657542869647
+        ],
+        "center": [
+          1.1735733890479785,
+          1.5484927594253541,
+          1.701489095803593
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-007-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-symmetry-2-2-wheel-0-wheel-wheel-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Symmetry_2[2]/Wheel[0]/Wheel_Wheel_0[0]",
+      "kind": "vehicle-wheel",
+      "accepted": false,
+      "requiredAnchors": [
+        "axle",
+        "radius",
+        "steeringAxis"
+      ],
+      "bounds": {
+        "min": [
+          -1.3067330630378704,
+          -0.5677443854269892,
+          -2.44854410420632
+        ],
+        "max": [
+          1.3067330650700457,
+          0.37893543350095804,
+          3.120716406686981
+        ],
+        "size": [
+          2.613466128107916,
+          0.9466798189279473,
+          5.569260510893301
+        ],
+        "center": [
+          1.0160876584563994e-9,
+          -0.0944044759630156,
+          0.33608615124033037
+        ]
+      },
+      "confidence": 0.78,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-008-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-back-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.0685923766659409,
+          -0.003543558041522843,
+          -3.072477791775513
+        ],
+        "max": [
+          0,
+          2.084080191759462,
+          -2.9242855372067034
+        ],
+        "size": [
+          1.0685923766659409,
+          2.0876237498009846,
+          0.14819225456880947
+        ],
+        "center": [
+          -0.5342961883329704,
+          1.0402683168589695,
+          -2.998381664491108
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-009-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -0.23524444054265814,
+          0.6178823332961869,
+          -3.0927607798704315
+        ],
+        "max": [
+          -0.08680015369951377,
+          0.8828940766402908,
+          -3.055445197475435
+        ],
+        "size": [
+          0.14844428684314437,
+          0.26501174334410393,
+          0.03731558239499666
+        ],
+        "center": [
+          -0.16102229712108596,
+          0.7503882049682389,
+          -3.074102988672933
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-010-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-body-exterior-1-0-2-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.1113117303406055,
+          0.11525154094580836,
+          -3.0667448979598664
+        ],
+        "max": [
+          -0.9562346340067389,
+          1.9379386850162135,
+          -3.0045246424259684
+        ],
+        "size": [
+          0.15507709633386657,
+          1.822687144070405,
+          0.06222025553389798
+        ],
+        "center": [
+          -1.0337731821736722,
+          1.026595112981011,
+          -3.0356347701929174
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-011-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-back-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          0,
+          -0.003543548504779892,
+          -3.08525819558073
+        ],
+        "max": [
+          1.0685923520790255,
+          2.0840800773185464,
+          -2.9242857470150483
+        ],
+        "size": [
+          1.0685923520790255,
+          2.0876236258233263,
+          0.1609724485656816
+        ],
+        "center": [
+          0.5342961760395127,
+          1.0402682644068832,
+          -3.004771971297889
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-012-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-body-exterior-1-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          0.9562346053965101,
+          0.11525153856162262,
+          -3.066745110152397
+        ],
+        "max": [
+          1.111311706498748,
+          1.9379386468692417,
+          -3.0045248552145454
+        ],
+        "size": [
+          0.15507710110223805,
+          1.822687108307619,
+          0.06222025493785166
+        ],
+        "center": [
+          1.033773155947629,
+          1.0265950927154321,
+          -3.0356349826834714
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-013-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-lateral-door-0-0-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.286760434953262,
+          -0.22807175126511403,
+          -0.7592458936740627
+        ],
+        "max": [
+          -1.0663336706235924,
+          2.102169514398957,
+          1.0299559407318541
+        ],
+        "size": [
+          0.22042676432966957,
+          2.330241265664071,
+          1.7892018344059168
+        ],
+        "center": [
+          -1.1765470527884272,
+          0.9370488815669216,
+          0.13535502352889572
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-014-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-other-0-1-",
+      "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+      "kind": "vehicle-door",
+      "accepted": false,
+      "requiredAnchors": [
+        "hinge",
+        "hingeAxis",
+        "handle",
+        "entry",
+        "exit",
+        "closedTransform",
+        "openRange"
+      ],
+      "bounds": {
+        "min": [
+          -1.2847617434390983,
+          0.6983165108043732,
+          0.7715913981588614
+        ],
+        "max": [
+          -1.2436840113174013,
+          0.9675911401005575,
+          0.9224723323627035
+        ],
+        "size": [
+          0.041077732121697075,
+          0.2692746292961843,
+          0.1508809342038422
+        ],
+        "center": [
+          -1.2642228773782498,
+          0.8329538254524653,
+          0.8470318652607824
+        ]
+      },
+      "confidence": 0.86,
+      "requiresReview": true
+    }
+  ],
+  "traversal": [],
+  "vehicle": {
+    "collisionAuthority": "js/vehicles.js dynamic body and wheel hardpoint classifier",
+    "dynamicBodyBoxesGeneratedHere": false,
+    "driverSeatCandidateId": null,
+    "meshInventory": [
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Window_0",
+        "name": "Front_door_R_Window_0",
+        "dimensions": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448658305809083
+        ],
+        "center": [
+          -1.1735734176582073,
+          1.5484927594253541,
+          1.701489133950565
+        ],
+        "boundsMin": [
+          -1.2098326746411763,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "boundsMax": [
+          -1.1373141606752384,
+          1.961842836398418,
+          2.273922049241019
+        ],
+        "vertexCount": 48,
+        "triangleCount": 44,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Other_0",
+        "name": "Front_door_R_Other_0",
+        "dimensions": [
+          0.041077735101929136,
+          0.26927467697989904,
+          0.15088088652012743
+        ],
+        "center": [
+          -1.261885289656699,
+          0.8329538588310657,
+          1.164192707742913
+        ],
+        "boundsMin": [
+          -1.2824241572076636,
+          0.6983165203411161,
+          1.0887522644828493
+        ],
+        "boundsMax": [
+          -1.2413464221057344,
+          0.9675911973210152,
+          1.2396331510029768
+        ],
+        "vertexCount": 392,
+        "triangleCount": 518,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_R / Front_door_R_Front_door_0",
+        "name": "Front_door_R_Front_door_0",
+        "dimensions": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956213080371619
+        ],
+        "center": [
+          -1.3161032382524773,
+          0.9352660923764233,
+          1.7772767259789237
+        ],
+        "boundsMin": [
+          -1.621754304876454,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "boundsMax": [
+          -1.0104521716285007,
+          2.106420622473493,
+          2.5250873799975047
+        ],
+        "vertexCount": 5839,
+        "triangleCount": 6776,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Front_door_0",
+        "name": "Front_door_L_Front_door_0",
+        "dimensions": [
+          0.6113021332479533,
+          2.3423090601941396,
+          1.4956212287629858
+        ],
+        "center": [
+          1.3161032001055055,
+          0.9352660923764233,
+          1.7772766863418357
+        ],
+        "boundsMin": [
+          1.0104521334815288,
+          -0.2358884377206465,
+          1.0294660719603428
+        ],
+        "boundsMax": [
+          1.6217542667294822,
+          2.106420622473493,
+          2.5250873007233285
+        ],
+        "vertexCount": 5838,
+        "triangleCount": 6776,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Other_0",
+        "name": "Front_door_L_Other_0",
+        "dimensions": [
+          0.04107773450588281,
+          0.26927467697989904,
+          0.15088096281407104
+        ],
+        "center": [
+          1.261885260748447,
+          0.8329538588310657,
+          1.1641925933019976
+        ],
+        "boundsMin": [
+          1.2413463934955056,
+          0.6983165203411161,
+          1.0887521118949621
+        ],
+        "boundsMax": [
+          1.2824241280013884,
+          0.9675911973210152,
+          1.2396330747090332
+        ],
+        "vertexCount": 389,
+        "triangleCount": 518,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Front_door_L / Front_door_L_Window_0",
+        "name": "Front_door_L_Window_0",
+        "dimensions": [
+          0.07251851396593789,
+          0.8267001539461276,
+          1.1448657542869647
+        ],
+        "center": [
+          1.1735733890479785,
+          1.5484927594253541,
+          1.701489095803593
+        ],
+        "boundsMin": [
+          1.1373141320650095,
+          1.1351426824522903,
+          1.1290562186601107
+        ],
+        "boundsMax": [
+          1.2098326460309474,
+          1.961842836398418,
+          2.2739219729470754
+        ],
+        "vertexCount": 48,
+        "triangleCount": 44,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Symmetry_2[2]/Wheel[0]/Wheel_Wheel_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Symmetry_2 / Wheel / Wheel_Wheel_0",
+        "name": "Wheel_Wheel_0",
+        "dimensions": [
+          2.613466128107916,
+          0.9466798189279473,
+          5.569260510893301
+        ],
+        "center": [
+          1.0160876584563994e-9,
+          -0.0944044759630156,
+          0.33608615124033037
+        ],
+        "boundsMin": [
+          -1.3067330630378704,
+          -0.5677443854269892,
+          -2.44854410420632
+        ],
+        "boundsMax": [
+          1.3067330650700457,
+          0.37893543350095804,
+          3.120716406686981
+        ],
+        "vertexCount": 13024,
+        "triangleCount": 17312,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Back_door_0",
+        "name": "Back_door_2_Back_door_0",
+        "dimensions": [
+          1.0685923766659409,
+          2.0876237498009846,
+          0.14819225456880947
+        ],
+        "center": [
+          -0.5342961883329704,
+          1.0402683168589695,
+          -2.998381664491108
+        ],
+        "boundsMin": [
+          -1.0685923766659409,
+          -0.003543558041522843,
+          -3.072477791775513
+        ],
+        "boundsMax": [
+          0,
+          2.084080191759462,
+          -2.9242855372067034
+        ],
+        "vertexCount": 1657,
+        "triangleCount": 2112,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Other_0",
+        "name": "Back_door_2_Other_0",
+        "dimensions": [
+          0.14844428684314437,
+          0.26501174334410393,
+          0.03731558239499666
+        ],
+        "center": [
+          -0.16102229712108596,
+          0.7503882049682389,
+          -3.074102988672933
+        ],
+        "boundsMin": [
+          -0.23524444054265814,
+          0.6178823332961869,
+          -3.0927607798704315
+        ],
+        "boundsMax": [
+          -0.08680015369951377,
+          0.8828940766402908,
+          -3.055445197475435
+        ],
+        "vertexCount": 392,
+        "triangleCount": 518,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_2 / Back_door_2_Body_exterior_1_0",
+        "name": "Back_door_2_Body_exterior_1_0",
+        "dimensions": [
+          0.15507709633386657,
+          1.822687144070405,
+          0.06222025553389798
+        ],
+        "center": [
+          -1.0337731821736722,
+          1.026595112981011,
+          -3.0356347701929174
+        ],
+        "boundsMin": [
+          -1.1113117303406055,
+          0.11525154094580836,
+          -3.0667448979598664
+        ],
+        "boundsMax": [
+          -0.9562346340067389,
+          1.9379386850162135,
+          -3.0045246424259684
+        ],
+        "vertexCount": 204,
+        "triangleCount": 240,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_1 / Back_door_1_Back_door_0",
+        "name": "Back_door_1_Back_door_0",
+        "dimensions": [
+          1.0685923520790255,
+          2.0876236258233263,
+          0.1609724485656816
+        ],
+        "center": [
+          0.5342961760395127,
+          1.0402682644068832,
+          -3.004771971297889
+        ],
+        "boundsMin": [
+          0,
+          -0.003543548504779892,
+          -3.08525819558073
+        ],
+        "boundsMax": [
+          1.0685923520790255,
+          2.0840800773185464,
+          -2.9242857470150483
+        ],
+        "vertexCount": 2114,
+        "triangleCount": 2468,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Back_door_1 / Back_door_1_Body_exterior_1_0",
+        "name": "Back_door_1_Body_exterior_1_0",
+        "dimensions": [
+          0.15507710110223805,
+          1.822687108307619,
+          0.06222025493785166
+        ],
+        "center": [
+          1.033773155947629,
+          1.0265950927154321,
+          -3.0356349826834714
+        ],
+        "boundsMin": [
+          0.9562346053965101,
+          0.11525153856162262,
+          -3.066745110152397
+        ],
+        "boundsMax": [
+          1.111311706498748,
+          1.9379386468692417,
+          -3.0045248552145454
+        ],
+        "vertexCount": 204,
+        "triangleCount": 240,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Body_exterior[0]/Body_exterior_Body_exterior_1_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Body_exterior / Body_exterior_Body_exterior_1_0",
+        "name": "Body_exterior_Body_exterior_1_0",
+        "dimensions": [
+          2.6335421927226577,
+          2.4139112695922407,
+          6.995386577649711
+        ],
+        "center": [
+          0.0014950179719548373,
+          0.970428249602878,
+          0.4369736704906746
+        ],
+        "boundsMin": [
+          -1.315276078389374,
+          -0.23652738519324235,
+          -3.060719618334181
+        ],
+        "boundsMax": [
+          1.3182661143332837,
+          2.1773838843989983,
+          3.93466695931553
+        ],
+        "vertexCount": 6647,
+        "triangleCount": 8230,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Body_exterior_2[1]/Body_exterior_2_Body_exterior_2_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Body_exterior_2 / Body_exterior_2_Body_exterior_2_0",
+        "name": "Body_exterior_2_Body_exterior_2_0",
+        "dimensions": [
+          2.644582307832337,
+          0.7752499025631714,
+          7.292696370198655
+        ],
+        "center": [
+          -2.288818308215923e-7,
+          0.12931631276049504,
+          0.3317638263457159
+        ],
+        "boundsMin": [
+          -1.3222913827979994,
+          -0.25830863852109065,
+          -3.3145843587536117
+        ],
+        "boundsMax": [
+          1.3222909250343378,
+          0.5169412640420807,
+          3.9781120114450434
+        ],
+        "vertexCount": 4974,
+        "triangleCount": 5770,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Body_interior[2]/Body_interior_Body_Interior_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Body_interior / Body_interior_Body_Interior_0",
+        "name": "Body_interior_Body_Interior_0",
+        "dimensions": [
+          2.3549769828846223,
+          2.3547195480454057,
+          5.937016850329556
+        ],
+        "center": [
+          -0.006717490999754716,
+          0.9770680256843258,
+          0.005244248988235611
+        ],
+        "boundsMin": [
+          -1.1842059824420659,
+          -0.20029174833837704,
+          -2.9632641761765424
+        ],
+        "boundsMax": [
+          1.1707710004425564,
+          2.1544277997070287,
+          2.9737526741530136
+        ],
+        "vertexCount": 5112,
+        "triangleCount": 6649,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Lateral_door / Lateral_door_Lateral_door_0",
+        "name": "Lateral_door_Lateral_door_0",
+        "dimensions": [
+          0.22042676432966957,
+          2.330241265664071,
+          1.7892018344059168
+        ],
+        "center": [
+          -1.1765470527884272,
+          0.9370488815669216,
+          0.13535502352889572
+        ],
+        "boundsMin": [
+          -1.286760434953262,
+          -0.22807175126511403,
+          -0.7592458936740627
+        ],
+        "boundsMax": [
+          -1.0663336706235924,
+          2.102169514398957,
+          1.0299559407318541
+        ],
+        "vertexCount": 613,
+        "triangleCount": 600,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Lateral_door / Lateral_door_Other_0",
+        "name": "Lateral_door_Other_0",
+        "dimensions": [
+          0.041077732121697075,
+          0.2692746292961843,
+          0.1508809342038422
+        ],
+        "center": [
+          -1.2642228773782498,
+          0.8329538254524653,
+          0.8470318652607824
+        ],
+        "boundsMin": [
+          -1.2847617434390983,
+          0.6983165108043732,
+          0.7715913981588614
+        ],
+        "boundsMax": [
+          -1.2436840113174013,
+          0.9675911401005575,
+          0.9224723323627035
+        ],
+        "vertexCount": 389,
+        "triangleCount": 518,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Other[4]/Other_Other_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Other / Other_Other_0",
+        "name": "Other_Other_0",
+        "dimensions": [
+          2.4186264260420245,
+          2.238140819114278,
+          6.699937289209572
+        ],
+        "center": [
+          -0.052032431393136847,
+          1.036555238443123,
+          0.6356791544926352
+        ],
+        "boundsMin": [
+          -1.261345644414149,
+          -0.08251517111401618,
+          -2.714289490112151
+        ],
+        "boundsMax": [
+          1.1572807816278754,
+          2.155625648000262,
+          3.9856477990974213
+        ],
+        "vertexCount": 3359,
+        "triangleCount": 2880,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Window[5]/Window_Window_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Window / Window_Window_0",
+        "name": "Window_Window_0",
+        "dimensions": [
+          2.508125668731502,
+          2.0880592451678375,
+          6.813451385793428
+        ],
+        "center": [
+          -9.536742950899679e-8,
+          1.0124470102985121,
+          0.33522876943881563
+        ],
+        "boundsMin": [
+          -1.2540629297331805,
+          -0.0315826122854066,
+          -3.0714969234578984
+        ],
+        "boundsMax": [
+          1.2540627389983214,
+          2.056476632882431,
+          3.7419544623355296
+        ],
+        "vertexCount": 2476,
+        "triangleCount": 2628,
+        "collisionProxy": true
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Interior[6]/Interior_Interior_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Interior / Interior_Interior_0",
+        "name": "Interior_Interior_0",
+        "dimensions": [
+          2.1385758494159006,
+          0.42650111198795315,
+          0.5505558260405996
+        ],
+        "center": [
+          -7.629394360719743e-8,
+          1.118687785893206,
+          2.273293081373875
+        ],
+        "boundsMin": [
+          -1.069288001001894,
+          0.9054372298992295,
+          1.9980151683535752
+        ],
+        "boundsMax": [
+          1.0692878484140067,
+          1.3319383418871826,
+          2.548570994394175
+        ],
+        "vertexCount": 5736,
+        "triangleCount": 6912,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Interior2[7]/Interior2_Interior_2_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Interior2 / Interior2_Interior_2_0",
+        "name": "Interior2_Interior_2_0",
+        "dimensions": [
+          2.1856711662038144,
+          1.8618607915521972,
+          5.738984933369196
+        ],
+        "center": [
+          -0.0375664607234345,
+          1.027182324815191,
+          -0.0420084562448757
+        ],
+        "boundsMin": [
+          -1.1304020438253417,
+          0.09625192903909241,
+          -2.9115009229294735
+        ],
+        "boundsMax": [
+          1.0552691223784727,
+          1.9581127205912896,
+          2.827484010439722
+        ],
+        "vertexCount": 9511,
+        "triangleCount": 12428,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Dashboard[8]/Dashboard_Dashboard_0[0]",
+        "nodePath": "Sketchfab_model / Iveco_Daily_pt3c4dfbx / Object_2 / RootNode / Vehicle / Dashboard / Dashboard_Dashboard_0",
+        "name": "Dashboard_Dashboard_0",
+        "dimensions": [
+          2.2239246634261747,
+          1.1136454905499775,
+          0.7589398786662542
+        ],
+        "center": [
+          -7.629394360719743e-8,
+          0.7401580549741222,
+          2.545881786662001
+        ],
+        "boundsMin": [
+          -1.111962408007031,
+          0.18333530969913348,
+          2.166411847328874
+        ],
+        "boundsMax": [
+          1.1119622554191437,
+          1.296980800249111,
+          2.925351725995128
+        ],
+        "vertexCount": 4813,
+        "triangleCount": 5641,
+        "collisionProxy": false
+      }
+    ],
+    "seatCandidates": [],
+    "doorCandidates": [
+      {
+        "componentId": "component-001-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-window-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+        "name": "Front_door_R_Window_0",
+        "bounds": {
+          "min": [
+            -1.2098326746411763,
+            1.1351426824522903,
+            1.1290562186601107
+          ],
+          "max": [
+            -1.1373141606752384,
+            1.961842836398418,
+            2.273922049241019
+          ],
+          "size": [
+            0.07251851396593789,
+            0.8267001539461276,
+            1.1448658305809083
+          ],
+          "center": [
+            -1.1735734176582073,
+            1.5484927594253541,
+            1.701489133950565
+          ]
+        },
+        "estimatedHandle": [
+          -1.1735734176582073,
+          1.5484927594253541,
+          1.701489133950565
+        ],
+        "hingeCandidates": [
+          [
+            -1.1735734176582073,
+            1.5484927594253541,
+            1.1290562186601107
+          ],
+          [
+            -1.1735734176582073,
+            1.5484927594253541,
+            2.273922049241019
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-002-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+        "name": "Front_door_R_Other_0",
+        "bounds": {
+          "min": [
+            -1.2824241572076636,
+            0.6983165203411161,
+            1.0887522644828493
+          ],
+          "max": [
+            -1.2413464221057344,
+            0.9675911973210152,
+            1.2396331510029768
+          ],
+          "size": [
+            0.041077735101929136,
+            0.26927467697989904,
+            0.15088088652012743
+          ],
+          "center": [
+            -1.261885289656699,
+            0.8329538588310657,
+            1.164192707742913
+          ]
+        },
+        "estimatedHandle": [
+          -1.261885289656699,
+          0.8329538588310657,
+          1.164192707742913
+        ],
+        "hingeCandidates": [
+          [
+            -1.261885289656699,
+            0.8329538588310657,
+            1.0887522644828493
+          ],
+          [
+            -1.261885289656699,
+            0.8329538588310657,
+            1.2396331510029768
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-003-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-front-door-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+        "name": "Front_door_R_Front_door_0",
+        "bounds": {
+          "min": [
+            -1.621754304876454,
+            -0.2358884377206465,
+            1.0294660719603428
+          ],
+          "max": [
+            -1.0104521716285007,
+            2.106420622473493,
+            2.5250873799975047
+          ],
+          "size": [
+            0.6113021332479533,
+            2.3423090601941396,
+            1.4956213080371619
+          ],
+          "center": [
+            -1.3161032382524773,
+            0.9352660923764233,
+            1.7772767259789237
+          ]
+        },
+        "estimatedHandle": [
+          -1.3161032382524773,
+          0.9352660923764233,
+          1.7772767259789237
+        ],
+        "hingeCandidates": [
+          [
+            -1.3161032382524773,
+            0.9352660923764233,
+            1.0294660719603428
+          ],
+          [
+            -1.3161032382524773,
+            0.9352660923764233,
+            2.5250873799975047
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-004-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-front-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+        "name": "Front_door_L_Front_door_0",
+        "bounds": {
+          "min": [
+            1.0104521334815288,
+            -0.2358884377206465,
+            1.0294660719603428
+          ],
+          "max": [
+            1.6217542667294822,
+            2.106420622473493,
+            2.5250873007233285
+          ],
+          "size": [
+            0.6113021332479533,
+            2.3423090601941396,
+            1.4956212287629858
+          ],
+          "center": [
+            1.3161032001055055,
+            0.9352660923764233,
+            1.7772766863418357
+          ]
+        },
+        "estimatedHandle": [
+          1.3161032001055055,
+          0.9352660923764233,
+          1.7772766863418357
+        ],
+        "hingeCandidates": [
+          [
+            1.3161032001055055,
+            0.9352660923764233,
+            1.0294660719603428
+          ],
+          [
+            1.3161032001055055,
+            0.9352660923764233,
+            2.5250873007233285
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-005-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+        "name": "Front_door_L_Other_0",
+        "bounds": {
+          "min": [
+            1.2413463934955056,
+            0.6983165203411161,
+            1.0887521118949621
+          ],
+          "max": [
+            1.2824241280013884,
+            0.9675911973210152,
+            1.2396330747090332
+          ],
+          "size": [
+            0.04107773450588281,
+            0.26927467697989904,
+            0.15088096281407104
+          ],
+          "center": [
+            1.261885260748447,
+            0.8329538588310657,
+            1.1641925933019976
+          ]
+        },
+        "estimatedHandle": [
+          1.261885260748447,
+          0.8329538588310657,
+          1.1641925933019976
+        ],
+        "hingeCandidates": [
+          [
+            1.261885260748447,
+            0.8329538588310657,
+            1.0887521118949621
+          ],
+          [
+            1.261885260748447,
+            0.8329538588310657,
+            1.2396330747090332
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-006-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-window-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+        "name": "Front_door_L_Window_0",
+        "bounds": {
+          "min": [
+            1.1373141320650095,
+            1.1351426824522903,
+            1.1290562186601107
+          ],
+          "max": [
+            1.2098326460309474,
+            1.961842836398418,
+            2.2739219729470754
+          ],
+          "size": [
+            0.07251851396593789,
+            0.8267001539461276,
+            1.1448657542869647
+          ],
+          "center": [
+            1.1735733890479785,
+            1.5484927594253541,
+            1.701489095803593
+          ]
+        },
+        "estimatedHandle": [
+          1.1735733890479785,
+          1.5484927594253541,
+          1.701489095803593
+        ],
+        "hingeCandidates": [
+          [
+            1.1735733890479785,
+            1.5484927594253541,
+            1.1290562186601107
+          ],
+          [
+            1.1735733890479785,
+            1.5484927594253541,
+            2.2739219729470754
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-008-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+        "name": "Back_door_2_Back_door_0",
+        "bounds": {
+          "min": [
+            -1.0685923766659409,
+            -0.003543558041522843,
+            -3.072477791775513
+          ],
+          "max": [
+            0,
+            2.084080191759462,
+            -2.9242855372067034
+          ],
+          "size": [
+            1.0685923766659409,
+            2.0876237498009846,
+            0.14819225456880947
+          ],
+          "center": [
+            -0.5342961883329704,
+            1.0402683168589695,
+            -2.998381664491108
+          ]
+        },
+        "estimatedHandle": [
+          -0.5342961883329704,
+          1.0402683168589695,
+          -2.998381664491108
+        ],
+        "hingeCandidates": [
+          [
+            -0.5342961883329704,
+            1.0402683168589695,
+            -3.072477791775513
+          ],
+          [
+            -0.5342961883329704,
+            1.0402683168589695,
+            -2.9242855372067034
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-009-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+        "name": "Back_door_2_Other_0",
+        "bounds": {
+          "min": [
+            -0.23524444054265814,
+            0.6178823332961869,
+            -3.0927607798704315
+          ],
+          "max": [
+            -0.08680015369951377,
+            0.8828940766402908,
+            -3.055445197475435
+          ],
+          "size": [
+            0.14844428684314437,
+            0.26501174334410393,
+            0.03731558239499666
+          ],
+          "center": [
+            -0.16102229712108596,
+            0.7503882049682389,
+            -3.074102988672933
+          ]
+        },
+        "estimatedHandle": [
+          -0.16102229712108596,
+          0.7503882049682389,
+          -3.074102988672933
+        ],
+        "hingeCandidates": [
+          [
+            -0.16102229712108596,
+            0.7503882049682389,
+            -3.0927607798704315
+          ],
+          [
+            -0.16102229712108596,
+            0.7503882049682389,
+            -3.055445197475435
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-010-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-body-exterior-1-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+        "name": "Back_door_2_Body_exterior_1_0",
+        "bounds": {
+          "min": [
+            -1.1113117303406055,
+            0.11525154094580836,
+            -3.0667448979598664
+          ],
+          "max": [
+            -0.9562346340067389,
+            1.9379386850162135,
+            -3.0045246424259684
+          ],
+          "size": [
+            0.15507709633386657,
+            1.822687144070405,
+            0.06222025553389798
+          ],
+          "center": [
+            -1.0337731821736722,
+            1.026595112981011,
+            -3.0356347701929174
+          ]
+        },
+        "estimatedHandle": [
+          -1.0337731821736722,
+          1.026595112981011,
+          -3.0356347701929174
+        ],
+        "hingeCandidates": [
+          [
+            -1.0337731821736722,
+            1.026595112981011,
+            -3.0667448979598664
+          ],
+          [
+            -1.0337731821736722,
+            1.026595112981011,
+            -3.0045246424259684
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-011-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+        "name": "Back_door_1_Back_door_0",
+        "bounds": {
+          "min": [
+            0,
+            -0.003543548504779892,
+            -3.08525819558073
+          ],
+          "max": [
+            1.0685923520790255,
+            2.0840800773185464,
+            -2.9242857470150483
+          ],
+          "size": [
+            1.0685923520790255,
+            2.0876236258233263,
+            0.1609724485656816
+          ],
+          "center": [
+            0.5342961760395127,
+            1.0402682644068832,
+            -3.004771971297889
+          ]
+        },
+        "estimatedHandle": [
+          0.5342961760395127,
+          1.0402682644068832,
+          -3.004771971297889
+        ],
+        "hingeCandidates": [
+          [
+            0.5342961760395127,
+            1.0402682644068832,
+            -3.08525819558073
+          ],
+          [
+            0.5342961760395127,
+            1.0402682644068832,
+            -2.9242857470150483
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-012-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-body-exterior-1-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+        "name": "Back_door_1_Body_exterior_1_0",
+        "bounds": {
+          "min": [
+            0.9562346053965101,
+            0.11525153856162262,
+            -3.066745110152397
+          ],
+          "max": [
+            1.111311706498748,
+            1.9379386468692417,
+            -3.0045248552145454
+          ],
+          "size": [
+            0.15507710110223805,
+            1.822687108307619,
+            0.06222025493785166
+          ],
+          "center": [
+            1.033773155947629,
+            1.0265950927154321,
+            -3.0356349826834714
+          ]
+        },
+        "estimatedHandle": [
+          1.033773155947629,
+          1.0265950927154321,
+          -3.0356349826834714
+        ],
+        "hingeCandidates": [
+          [
+            1.033773155947629,
+            1.0265950927154321,
+            -3.066745110152397
+          ],
+          [
+            1.033773155947629,
+            1.0265950927154321,
+            -3.0045248552145454
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-013-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-lateral-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+        "name": "Lateral_door_Lateral_door_0",
+        "bounds": {
+          "min": [
+            -1.286760434953262,
+            -0.22807175126511403,
+            -0.7592458936740627
+          ],
+          "max": [
+            -1.0663336706235924,
+            2.102169514398957,
+            1.0299559407318541
+          ],
+          "size": [
+            0.22042676432966957,
+            2.330241265664071,
+            1.7892018344059168
+          ],
+          "center": [
+            -1.1765470527884272,
+            0.9370488815669216,
+            0.13535502352889572
+          ]
+        },
+        "estimatedHandle": [
+          -1.1765470527884272,
+          0.9370488815669216,
+          0.13535502352889572
+        ],
+        "hingeCandidates": [
+          [
+            -1.1765470527884272,
+            0.9370488815669216,
+            -0.7592458936740627
+          ],
+          [
+            -1.1765470527884272,
+            0.9370488815669216,
+            1.0299559407318541
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      },
+      {
+        "componentId": "component-014-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+        "name": "Lateral_door_Other_0",
+        "bounds": {
+          "min": [
+            -1.2847617434390983,
+            0.6983165108043732,
+            0.7715913981588614
+          ],
+          "max": [
+            -1.2436840113174013,
+            0.9675911401005575,
+            0.9224723323627035
+          ],
+          "size": [
+            0.041077732121697075,
+            0.2692746292961843,
+            0.1508809342038422
+          ],
+          "center": [
+            -1.2642228773782498,
+            0.8329538254524653,
+            0.8470318652607824
+          ]
+        },
+        "estimatedHandle": [
+          -1.2642228773782498,
+          0.8329538254524653,
+          0.8470318652607824
+        ],
+        "hingeCandidates": [
+          [
+            -1.2642228773782498,
+            0.8329538254524653,
+            0.7715913981588614
+          ],
+          [
+            -1.2642228773782498,
+            0.8329538254524653,
+            0.9224723323627035
+          ]
+        ],
+        "hingeAxisCandidate": [
+          0,
+          1,
+          0
+        ],
+        "accepted": false,
+        "requiresReview": true,
+        "source": "semantic-node-name"
+      }
+    ],
+    "candidates": [
+      {
+        "componentId": "component-001-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-window-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.2098326746411763,
+            1.1351426824522903,
+            1.1290562186601107
+          ],
+          "max": [
+            -1.1373141606752384,
+            1.961842836398418,
+            2.273922049241019
+          ],
+          "size": [
+            0.07251851396593789,
+            0.8267001539461276,
+            1.1448658305809083
+          ],
+          "center": [
+            -1.1735734176582073,
+            1.5484927594253541,
+            1.701489133950565
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-002-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.2824241572076636,
+            0.6983165203411161,
+            1.0887522644828493
+          ],
+          "max": [
+            -1.2413464221057344,
+            0.9675911973210152,
+            1.2396331510029768
+          ],
+          "size": [
+            0.041077735101929136,
+            0.26927467697989904,
+            0.15088088652012743
+          ],
+          "center": [
+            -1.261885289656699,
+            0.8329538588310657,
+            1.164192707742913
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-003-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-front-door-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.621754304876454,
+            -0.2358884377206465,
+            1.0294660719603428
+          ],
+          "max": [
+            -1.0104521716285007,
+            2.106420622473493,
+            2.5250873799975047
+          ],
+          "size": [
+            0.6113021332479533,
+            2.3423090601941396,
+            1.4956213080371619
+          ],
+          "center": [
+            -1.3161032382524773,
+            0.9352660923764233,
+            1.7772767259789237
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-004-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-front-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            1.0104521334815288,
+            -0.2358884377206465,
+            1.0294660719603428
+          ],
+          "max": [
+            1.6217542667294822,
+            2.106420622473493,
+            2.5250873007233285
+          ],
+          "size": [
+            0.6113021332479533,
+            2.3423090601941396,
+            1.4956212287629858
+          ],
+          "center": [
+            1.3161032001055055,
+            0.9352660923764233,
+            1.7772766863418357
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-005-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            1.2413463934955056,
+            0.6983165203411161,
+            1.0887521118949621
+          ],
+          "max": [
+            1.2824241280013884,
+            0.9675911973210152,
+            1.2396330747090332
+          ],
+          "size": [
+            0.04107773450588281,
+            0.26927467697989904,
+            0.15088096281407104
+          ],
+          "center": [
+            1.261885260748447,
+            0.8329538588310657,
+            1.1641925933019976
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-006-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-window-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            1.1373141320650095,
+            1.1351426824522903,
+            1.1290562186601107
+          ],
+          "max": [
+            1.2098326460309474,
+            1.961842836398418,
+            2.2739219729470754
+          ],
+          "size": [
+            0.07251851396593789,
+            0.8267001539461276,
+            1.1448657542869647
+          ],
+          "center": [
+            1.1735733890479785,
+            1.5484927594253541,
+            1.701489095803593
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-007-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-symmetry-2-2-wheel-0-wheel-wheel-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Symmetry_2[2]/Wheel[0]/Wheel_Wheel_0[0]",
+        "role": "vehicle-wheel",
+        "bounds": {
+          "min": [
+            -1.3067330630378704,
+            -0.5677443854269892,
+            -2.44854410420632
+          ],
+          "max": [
+            1.3067330650700457,
+            0.37893543350095804,
+            3.120716406686981
+          ],
+          "size": [
+            2.613466128107916,
+            0.9466798189279473,
+            5.569260510893301
+          ],
+          "center": [
+            1.0160876584563994e-9,
+            -0.0944044759630156,
+            0.33608615124033037
+          ]
+        },
+        "confidence": 0.78,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-008-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.0685923766659409,
+            -0.003543558041522843,
+            -3.072477791775513
+          ],
+          "max": [
+            0,
+            2.084080191759462,
+            -2.9242855372067034
+          ],
+          "size": [
+            1.0685923766659409,
+            2.0876237498009846,
+            0.14819225456880947
+          ],
+          "center": [
+            -0.5342961883329704,
+            1.0402683168589695,
+            -2.998381664491108
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-009-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -0.23524444054265814,
+            0.6178823332961869,
+            -3.0927607798704315
+          ],
+          "max": [
+            -0.08680015369951377,
+            0.8828940766402908,
+            -3.055445197475435
+          ],
+          "size": [
+            0.14844428684314437,
+            0.26501174334410393,
+            0.03731558239499666
+          ],
+          "center": [
+            -0.16102229712108596,
+            0.7503882049682389,
+            -3.074102988672933
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-010-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-body-exterior-1-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.1113117303406055,
+            0.11525154094580836,
+            -3.0667448979598664
+          ],
+          "max": [
+            -0.9562346340067389,
+            1.9379386850162135,
+            -3.0045246424259684
+          ],
+          "size": [
+            0.15507709633386657,
+            1.822687144070405,
+            0.06222025553389798
+          ],
+          "center": [
+            -1.0337731821736722,
+            1.026595112981011,
+            -3.0356347701929174
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-011-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            0,
+            -0.003543548504779892,
+            -3.08525819558073
+          ],
+          "max": [
+            1.0685923520790255,
+            2.0840800773185464,
+            -2.9242857470150483
+          ],
+          "size": [
+            1.0685923520790255,
+            2.0876236258233263,
+            0.1609724485656816
+          ],
+          "center": [
+            0.5342961760395127,
+            1.0402682644068832,
+            -3.004771971297889
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-012-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-body-exterior-1-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            0.9562346053965101,
+            0.11525153856162262,
+            -3.066745110152397
+          ],
+          "max": [
+            1.111311706498748,
+            1.9379386468692417,
+            -3.0045248552145454
+          ],
+          "size": [
+            0.15507710110223805,
+            1.822687108307619,
+            0.06222025493785166
+          ],
+          "center": [
+            1.033773155947629,
+            1.0265950927154321,
+            -3.0356349826834714
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-013-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-lateral-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.286760434953262,
+            -0.22807175126511403,
+            -0.7592458936740627
+          ],
+          "max": [
+            -1.0663336706235924,
+            2.102169514398957,
+            1.0299559407318541
+          ],
+          "size": [
+            0.22042676432966957,
+            2.330241265664071,
+            1.7892018344059168
+          ],
+          "center": [
+            -1.1765470527884272,
+            0.9370488815669216,
+            0.13535502352889572
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-014-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+        "role": "door-panel",
+        "bounds": {
+          "min": [
+            -1.2847617434390983,
+            0.6983165108043732,
+            0.7715913981588614
+          ],
+          "max": [
+            -1.2436840113174013,
+            0.9675911401005575,
+            0.9224723323627035
+          ],
+          "size": [
+            0.041077732121697075,
+            0.2692746292961843,
+            0.1508809342038422
+          ],
+          "center": [
+            -1.2642228773782498,
+            0.8329538254524653,
+            0.8470318652607824
+          ]
+        },
+        "confidence": 0.86,
+        "requiresReview": true
+      }
+    ],
+    "note": "Seat centres, door hinges and entry clearances are review-only candidates until confirmed against rendered geometry."
+  },
+  "review": {
+    "status": "needs-review",
+    "approved": false,
+    "outstanding": [
+      {
+        "componentId": "component-001-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-window-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Window_0[0]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-002-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Other_0[1]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-003-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-r-0-front-door-r-front-door-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_R[0]/Front_door_R_Front_door_0[2]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-004-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-front-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Front_door_0[0]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-005-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Other_0[1]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-006-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-front-door-l-1-front-door-l-window-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Front_door_L[1]/Front_door_L_Window_0[2]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-007-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-symmetry-2-2-wheel-0-wheel-wheel-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Symmetry_2[2]/Wheel[0]/Wheel_Wheel_0[0]",
+        "role": "vehicle-wheel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-008-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Back_door_0[0]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-009-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Other_0[1]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-010-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-2-3-back-door-2-body-exterior-1-0-2-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_2[3]/Back_door_2_Body_exterior_1_0[2]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-011-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-back-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Back_door_0[0]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-012-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-back-door-1-4-back-door-1-body-exterior-1-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Back_door_1[4]/Back_door_1_Body_exterior_1_0[1]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-013-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-lateral-door-0-0-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Lateral_door_0[0]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-014-sketchfab-model-0-iveco-daily-pt3c4dfbx-0-object-2-0-rootnode-0-vehicle-5-lateral-door-3-lateral-door-other-0-1-",
+        "nodeKey": "Sketchfab_model[0]/Iveco_Daily_pt3c4dfbx[0]/Object_2[0]/RootNode[0]/Vehicle[5]/Lateral_door[3]/Lateral_door_Other_0[1]",
+        "role": "door-panel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      }
+    ],
+    "preservedManualReview": false
+  },
+  "scan": {
+    "meshCount": 22,
+    "collisionBoxCount": 0,
+    "collisionStats": {
+      "boxes": 5618,
+      "subdividedMeshes": 8,
+      "skippedUnrasterizableMeshes": 0,
+      "skippedBySemanticPolicy": 14,
+      "adaptiveSubdividedMeshes": 0,
+      "largestAdaptiveCellSize": 0.054902565396519755
+    }
+  },
+  "manualOverrides": {}
+}

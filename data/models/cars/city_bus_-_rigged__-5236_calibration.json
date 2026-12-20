@@ -1,0 +1,800 @@
+{
+  "schemaVersion": 1,
+  "kind": "open-world-asset-calibration",
+  "generator": {
+    "id": "open-world-unified-asset-calibrator",
+    "version": 1
+  },
+  "generatedAt": "2026-12-20T19:27:23.543Z",
+  "source": {
+    "assetUrl": "data/models/cars/city_bus_-_rigged__-5236.glb",
+    "fileName": "city_bus_-_rigged__-5236.glb",
+    "format": "glb",
+    "bytes": 3872212,
+    "sha256": "ca3c54952b8b7ea3ae4771654ec8d046a7e93ec9ace8423356ff0d5201c4f3d0"
+  },
+  "coordinateSpace": "model-local-after-source-node-transforms",
+  "units": {
+    "worldConvention": "one game-world unit equals one metre",
+    "sourceUnitStatus": "unverified",
+    "sourceDimensionsRequirePhysicalReference": true,
+    "noAutomaticRescale": true
+  },
+  "bounds": {
+    "min": [
+      -3.797908541288296,
+      -1.7159485800694958,
+      -8.144372318412787
+    ],
+    "max": [
+      3.797908541288296,
+      1.3189773581462376,
+      8.144372318412787
+    ],
+    "size": [
+      7.595817082576592,
+      3.0349259382157334,
+      16.288744636825573
+    ]
+  },
+  "collision": {
+    "generator": "process-glbs-triangle-grid-v2",
+    "mode": "dynamic-vehicle-runtime",
+    "coordinateSpace": "model-local",
+    "boxes": [],
+    "boxCount": 0,
+    "nativeProxies": [],
+    "nativeProxyCount": 0,
+    "nativeProxyAuthority": null,
+    "excludedDriveableMeshKeys": [],
+    "exactSurfacePhysics": false,
+    "sourceSha256": "ca3c54952b8b7ea3ae4771654ec8d046a7e93ec9ace8423356ff0d5201c4f3d0"
+  },
+  "road": null,
+  "bridge": null,
+  "components": [
+    {
+      "id": "component-001-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fl-0-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FL[0]",
+      "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_FL",
+      "name": "Wheel_FL",
+      "sectionId": null,
+      "role": "vehicle-wheel",
+      "kind": "wheel",
+      "confidence": 0.82,
+      "detection": "aggregated-wheel-group",
+      "bounds": {
+        "min": [
+          -1.28228603063535,
+          -1.7058860933155389,
+          -4.633465876623772
+        ],
+        "max": [
+          -0.9593892788536276,
+          -0.5588748279378897,
+          -3.4864547548921956
+        ],
+        "size": [
+          0.3228967517817225,
+          1.1470112653776492,
+          1.1470111217315764
+        ],
+        "center": [
+          -1.1208376547444887,
+          -1.1323804606267143,
+          -4.0599603157579836
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-wheel",
+        "accepted": false,
+        "requiredAnchors": [
+          "axle",
+          "radius",
+          "steeringAxis"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-002-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rl-1-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RL[1]",
+      "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_RL",
+      "name": "Wheel_RL",
+      "sectionId": null,
+      "role": "vehicle-wheel",
+      "kind": "wheel",
+      "confidence": 0.82,
+      "detection": "aggregated-wheel-group",
+      "bounds": {
+        "min": [
+          -1.236023062999637,
+          -1.7058866662308416,
+          1.9966946657635705
+        ],
+        "max": [
+          -0.6649293553436332,
+          -0.5588754008531875,
+          3.143705923776281
+        ],
+        "size": [
+          0.5710937076560038,
+          1.147011265377654,
+          1.1470112580127105
+        ],
+        "center": [
+          -0.950476209171635,
+          -1.1323810335420146,
+          2.5702002947699256
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-wheel",
+        "accepted": false,
+        "requiredAnchors": [
+          "axle",
+          "radius",
+          "steeringAxis"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-003-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rr-2-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RR[2]",
+      "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_RR",
+      "name": "Wheel_RR",
+      "sectionId": null,
+      "role": "vehicle-wheel",
+      "kind": "wheel",
+      "confidence": 0.82,
+      "detection": "aggregated-wheel-group",
+      "bounds": {
+        "min": [
+          0.6649293100138423,
+          -1.705886925493679,
+          1.9966943823421772
+        ],
+        "max": [
+          1.236023118565508,
+          -0.5588755952964105,
+          3.143705762466042
+        ],
+        "size": [
+          0.5710938085516657,
+          1.1470113301972686,
+          1.1470113801238648
+        ],
+        "center": [
+          0.9504762142896751,
+          -1.1323812603950447,
+          2.5702000724041096
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-wheel",
+        "accepted": false,
+        "requiredAnchors": [
+          "axle",
+          "radius",
+          "steeringAxis"
+        ]
+      },
+      "runtimeEnabled": false
+    },
+    {
+      "id": "component-004-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fr-3-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FR[3]",
+      "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_FR",
+      "name": "Wheel_FR",
+      "sectionId": null,
+      "role": "vehicle-wheel",
+      "kind": "wheel",
+      "confidence": 0.82,
+      "detection": "aggregated-wheel-group",
+      "bounds": {
+        "min": [
+          0.9593892341156249,
+          -1.7058862102379653,
+          -4.6334659872904975
+        ],
+        "max": [
+          1.2822860682705701,
+          -0.558874999249994,
+          -3.4864548076786415
+        ],
+        "size": [
+          0.3228968341549452,
+          1.1470112109879713,
+          1.147011179611856
+        ],
+        "center": [
+          1.1208376511930975,
+          -1.1323806047439797,
+          -4.05996039748457
+        ]
+      },
+      "requiresReview": true,
+      "interaction": {
+        "kind": "vehicle-wheel",
+        "accepted": false,
+        "requiredAnchors": [
+          "axle",
+          "radius",
+          "steeringAxis"
+        ]
+      },
+      "runtimeEnabled": false
+    }
+  ],
+  "interactions": [
+    {
+      "componentId": "component-001-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fl-0-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FL[0]",
+      "kind": "vehicle-wheel",
+      "accepted": false,
+      "requiredAnchors": [
+        "axle",
+        "radius",
+        "steeringAxis"
+      ],
+      "bounds": {
+        "min": [
+          -1.28228603063535,
+          -1.7058860933155389,
+          -4.633465876623772
+        ],
+        "max": [
+          -0.9593892788536276,
+          -0.5588748279378897,
+          -3.4864547548921956
+        ],
+        "size": [
+          0.3228967517817225,
+          1.1470112653776492,
+          1.1470111217315764
+        ],
+        "center": [
+          -1.1208376547444887,
+          -1.1323804606267143,
+          -4.0599603157579836
+        ]
+      },
+      "confidence": 0.82,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-002-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rl-1-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RL[1]",
+      "kind": "vehicle-wheel",
+      "accepted": false,
+      "requiredAnchors": [
+        "axle",
+        "radius",
+        "steeringAxis"
+      ],
+      "bounds": {
+        "min": [
+          -1.236023062999637,
+          -1.7058866662308416,
+          1.9966946657635705
+        ],
+        "max": [
+          -0.6649293553436332,
+          -0.5588754008531875,
+          3.143705923776281
+        ],
+        "size": [
+          0.5710937076560038,
+          1.147011265377654,
+          1.1470112580127105
+        ],
+        "center": [
+          -0.950476209171635,
+          -1.1323810335420146,
+          2.5702002947699256
+        ]
+      },
+      "confidence": 0.82,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-003-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rr-2-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RR[2]",
+      "kind": "vehicle-wheel",
+      "accepted": false,
+      "requiredAnchors": [
+        "axle",
+        "radius",
+        "steeringAxis"
+      ],
+      "bounds": {
+        "min": [
+          0.6649293100138423,
+          -1.705886925493679,
+          1.9966943823421772
+        ],
+        "max": [
+          1.236023118565508,
+          -0.5588755952964105,
+          3.143705762466042
+        ],
+        "size": [
+          0.5710938085516657,
+          1.1470113301972686,
+          1.1470113801238648
+        ],
+        "center": [
+          0.9504762142896751,
+          -1.1323812603950447,
+          2.5702000724041096
+        ]
+      },
+      "confidence": 0.82,
+      "requiresReview": true
+    },
+    {
+      "componentId": "component-004-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fr-3-",
+      "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FR[3]",
+      "kind": "vehicle-wheel",
+      "accepted": false,
+      "requiredAnchors": [
+        "axle",
+        "radius",
+        "steeringAxis"
+      ],
+      "bounds": {
+        "min": [
+          0.9593892341156249,
+          -1.7058862102379653,
+          -4.6334659872904975
+        ],
+        "max": [
+          1.2822860682705701,
+          -0.558874999249994,
+          -3.4864548076786415
+        ],
+        "size": [
+          0.3228968341549452,
+          1.1470112109879713,
+          1.147011179611856
+        ],
+        "center": [
+          1.1208376511930975,
+          -1.1323806047439797,
+          -4.05996039748457
+        ]
+      },
+      "confidence": 0.82,
+      "requiresReview": true
+    }
+  ],
+  "traversal": [],
+  "vehicle": {
+    "collisionAuthority": "js/vehicles.js dynamic body and wheel hardpoint classifier",
+    "dynamicBodyBoxesGeneratedHere": false,
+    "driverSeatCandidateId": null,
+    "meshInventory": [
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FL[0]/Wheel_FL_BusWheel_0[0]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_FL / Wheel_FL_BusWheel_0",
+        "name": "Wheel_FL_BusWheel_0",
+        "dimensions": [
+          0.3228967517817225,
+          1.1470112653776492,
+          1.1470111217315764
+        ],
+        "center": [
+          -1.1208376547444887,
+          -1.1323804606267143,
+          -4.0599603157579836
+        ],
+        "boundsMin": [
+          -1.28228603063535,
+          -1.7058860933155389,
+          -4.633465876623772
+        ],
+        "boundsMax": [
+          -0.9593892788536276,
+          -0.5588748279378897,
+          -3.4864547548921956
+        ],
+        "vertexCount": 240,
+        "triangleCount": 276,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RL[1]/Wheel_RL_BusWheel_0[0]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_RL / Wheel_RL_BusWheel_0",
+        "name": "Wheel_RL_BusWheel_0",
+        "dimensions": [
+          0.5710937076560038,
+          1.147011265377654,
+          1.1470112580127105
+        ],
+        "center": [
+          -0.950476209171635,
+          -1.1323810335420146,
+          2.5702002947699256
+        ],
+        "boundsMin": [
+          -1.236023062999637,
+          -1.7058866662308416,
+          1.9966946657635705
+        ],
+        "boundsMax": [
+          -0.6649293553436332,
+          -0.5588754008531875,
+          3.143705923776281
+        ],
+        "vertexCount": 540,
+        "triangleCount": 632,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RR[2]/Wheel_RR_BusWheel_0[0]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_RR / Wheel_RR_BusWheel_0",
+        "name": "Wheel_RR_BusWheel_0",
+        "dimensions": [
+          0.5710938085516657,
+          1.1470113301972686,
+          1.1470113801238648
+        ],
+        "center": [
+          0.9504762142896751,
+          -1.1323812603950447,
+          2.5702000724041096
+        ],
+        "boundsMin": [
+          0.6649293100138423,
+          -1.705886925493679,
+          1.9966943823421772
+        ],
+        "boundsMax": [
+          1.236023118565508,
+          -0.5588755952964105,
+          3.143705762466042
+        ],
+        "vertexCount": 540,
+        "triangleCount": 632,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FR[3]/Wheel_FR_BusWheel_0[0]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Wheel_FR / Wheel_FR_BusWheel_0",
+        "name": "Wheel_FR_BusWheel_0",
+        "dimensions": [
+          0.3228968341549452,
+          1.1470112109879713,
+          1.147011179611856
+        ],
+        "center": [
+          1.1208376511930975,
+          -1.1323806047439797,
+          -4.05996039748457
+        ],
+        "boundsMin": [
+          0.9593892341156249,
+          -1.7058862102379653,
+          -4.6334659872904975
+        ],
+        "boundsMax": [
+          1.2822860682705701,
+          -0.558874999249994,
+          -3.4864548076786415
+        ],
+        "vertexCount": 240,
+        "triangleCount": 276,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Armature[4]/Object_12[0]/Object_15[1]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Armature / Object_12 / Object_15",
+        "name": "Object_15",
+        "dimensions": [
+          3.064168571997973,
+          2.6330106852299213,
+          12.267463590215392
+        ],
+        "center": [
+          1.526546644647908e-8,
+          0.0024722890887266535,
+          0.1746165751330211
+        ],
+        "boundsMin": [
+          -1.53208427073352,
+          -1.3140330535262341,
+          -5.959115219974675
+        ],
+        "boundsMax": [
+          1.532084301264453,
+          1.3189776317036874,
+          6.308348370240717
+        ],
+        "vertexCount": 1216,
+        "triangleCount": 1027,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Armature[4]/Object_12[0]/Object_16[2]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Armature / Object_12 / Object_16",
+        "name": "Object_16",
+        "dimensions": [
+          3.064167505105157,
+          0.462060394684388,
+          0.06363277632607378
+        ],
+        "center": [
+          5.420688432566934e-7,
+          0.7961409716131018,
+          6.200544560917942
+        ],
+        "boundsMin": [
+          -1.5320832104837352,
+          0.5651107742709078,
+          6.168728172754905
+        ],
+        "boundsMax": [
+          1.5320842946214217,
+          1.0271711689552958,
+          6.232360949080979
+        ],
+        "vertexCount": 20,
+        "triangleCount": 16,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Armature[4]/Object_12[0]/Object_33[3]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Armature / Object_12 / Object_33",
+        "name": "Object_33",
+        "dimensions": [
+          2.490239731570978,
+          2.5512304862841235,
+          12.182597966397854
+        ],
+        "center": [
+          -7.019852584777553e-7,
+          0.030754215199997437,
+          0.1517965780167141
+        ],
+        "boundsMin": [
+          -1.2451205677707475,
+          -1.2448610279420644,
+          -5.939502405182212
+        ],
+        "boundsMax": [
+          1.2451191638002306,
+          1.3063694583420593,
+          6.2430955612156405
+        ],
+        "vertexCount": 4330,
+        "triangleCount": 2676,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Armature[4]/Object_12[0]/Object_34[4]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / Armature / Object_12 / Object_34",
+        "name": "Object_34",
+        "dimensions": [
+          0.026923960916229728,
+          2.1141066881378405,
+          10.300508117072514
+        ],
+        "center": [
+          -1.2361253452631316,
+          -0.19039302827579518,
+          0.7359636993804153
+        ],
+        "boundsMin": [
+          -1.2495873257212464,
+          -1.2474463723447156,
+          -4.414290359155841
+        ],
+        "boundsMax": [
+          -1.2226633648050167,
+          0.8666603157931252,
+          5.886217757916672
+        ],
+        "vertexCount": 36,
+        "triangleCount": 24,
+        "collisionProxy": false
+      },
+      {
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/ShadowPlane[5]/ShadowPlane_RoAZ_5236_Shadow_0[0]",
+        "nodePath": "Sketchfab_model / 2c62d88059fc471bb5276db25437897afbx / RootNode / ShadowPlane / ShadowPlane_RoAZ_5236_Shadow_0",
+        "name": "ShadowPlane_RoAZ_5236_Shadow_0",
+        "dimensions": [
+          7.595817082576592,
+          7.120036156216258e-7,
+          16.288744636825573
+        ],
+        "center": [
+          0,
+          -1.715948224067688,
+          0
+        ],
+        "boundsMin": [
+          -3.797908541288296,
+          -1.7159485800694958,
+          -8.144372318412787
+        ],
+        "boundsMax": [
+          3.797908541288296,
+          -1.7159478680658802,
+          8.144372318412787
+        ],
+        "vertexCount": 4,
+        "triangleCount": 2,
+        "collisionProxy": false
+      }
+    ],
+    "seatCandidates": [],
+    "doorCandidates": [],
+    "candidates": [
+      {
+        "componentId": "component-001-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fl-0-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FL[0]",
+        "role": "vehicle-wheel",
+        "bounds": {
+          "min": [
+            -1.28228603063535,
+            -1.7058860933155389,
+            -4.633465876623772
+          ],
+          "max": [
+            -0.9593892788536276,
+            -0.5588748279378897,
+            -3.4864547548921956
+          ],
+          "size": [
+            0.3228967517817225,
+            1.1470112653776492,
+            1.1470111217315764
+          ],
+          "center": [
+            -1.1208376547444887,
+            -1.1323804606267143,
+            -4.0599603157579836
+          ]
+        },
+        "confidence": 0.82,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-002-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rl-1-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RL[1]",
+        "role": "vehicle-wheel",
+        "bounds": {
+          "min": [
+            -1.236023062999637,
+            -1.7058866662308416,
+            1.9966946657635705
+          ],
+          "max": [
+            -0.6649293553436332,
+            -0.5588754008531875,
+            3.143705923776281
+          ],
+          "size": [
+            0.5710937076560038,
+            1.147011265377654,
+            1.1470112580127105
+          ],
+          "center": [
+            -0.950476209171635,
+            -1.1323810335420146,
+            2.5702002947699256
+          ]
+        },
+        "confidence": 0.82,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-003-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rr-2-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RR[2]",
+        "role": "vehicle-wheel",
+        "bounds": {
+          "min": [
+            0.6649293100138423,
+            -1.705886925493679,
+            1.9966943823421772
+          ],
+          "max": [
+            1.236023118565508,
+            -0.5588755952964105,
+            3.143705762466042
+          ],
+          "size": [
+            0.5710938085516657,
+            1.1470113301972686,
+            1.1470113801238648
+          ],
+          "center": [
+            0.9504762142896751,
+            -1.1323812603950447,
+            2.5702000724041096
+          ]
+        },
+        "confidence": 0.82,
+        "requiresReview": true
+      },
+      {
+        "componentId": "component-004-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fr-3-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FR[3]",
+        "role": "vehicle-wheel",
+        "bounds": {
+          "min": [
+            0.9593892341156249,
+            -1.7058862102379653,
+            -4.6334659872904975
+          ],
+          "max": [
+            1.2822860682705701,
+            -0.558874999249994,
+            -3.4864548076786415
+          ],
+          "size": [
+            0.3228968341549452,
+            1.1470112109879713,
+            1.147011179611856
+          ],
+          "center": [
+            1.1208376511930975,
+            -1.1323806047439797,
+            -4.05996039748457
+          ]
+        },
+        "confidence": 0.82,
+        "requiresReview": true
+      }
+    ],
+    "note": "Seat centres, door hinges and entry clearances are review-only candidates until confirmed against rendered geometry."
+  },
+  "review": {
+    "status": "needs-review",
+    "approved": false,
+    "outstanding": [
+      {
+        "componentId": "component-001-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fl-0-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FL[0]",
+        "role": "vehicle-wheel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-002-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rl-1-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RL[1]",
+        "role": "vehicle-wheel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-003-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-rr-2-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_RR[2]",
+        "role": "vehicle-wheel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      },
+      {
+        "componentId": "component-004-sketchfab-model-0-2c62d88059fc471bb5276db25437897afbx-0-rootnode-0-wheel-fr-3-",
+        "nodeKey": "Sketchfab_model[0]/2c62d88059fc471bb5276db25437897afbx[0]/RootNode[0]/Wheel_FR[3]",
+        "role": "vehicle-wheel",
+        "reason": "Confirm component identity, bounds, anchors and runtime behaviour in Asset Lab before accepting."
+      }
+    ],
+    "preservedManualReview": false
+  },
+  "scan": {
+    "meshCount": 9,
+    "collisionBoxCount": 0,
+    "collisionStats": {
+      "boxes": 2821,
+      "subdividedMeshes": 8,
+      "skippedUnrasterizableMeshes": 0,
+      "skippedBySemanticPolicy": 0,
+      "adaptiveSubdividedMeshes": 0,
+      "largestAdaptiveCellSize": 0.06069851876431467
+    }
+  },
+  "manualOverrides": {}
+}
