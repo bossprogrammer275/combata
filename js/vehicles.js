@@ -155,12 +155,13 @@ function collectVehicleInteractionAnchors(model, vehicleRoot, kind) {
       });
     } else if (spec.kind === 'vehicle-seat') {
       const seat = {
-        componentId: spec.componentId || null, name: node.name || 'Reviewed seat',
+        componentId: spec.componentId || null, id: spec.seatId, name: node.name || 'Reviewed seat',
         node, accepted: true, estimated: false,
-        role: /driver/i.test(node.name || '') ? 'driver'
+        role: spec.seatId === 'driver' || /driver/i.test(node.name || '') ? 'driver'
           : /rear/i.test(node.name || '') ? 'rear-passenger' : 'passenger',
         anchors: {
           occupant: pointToVehicleRoot(node, anchors.occupant),
+          floor: pointToVehicleRoot(node, anchors.floor),
           entry: pointToVehicleRoot(node, anchors.entry),
           exit: pointToVehicleRoot(node, anchors.exit),
           seatFacing: directionToVehicleRoot(node, anchors.seatFacing, true),
@@ -328,7 +329,7 @@ function collectVehicleInteractionAnchors(model, vehicleRoot, kind) {
   for (const expected of expectedSeats) {
     if (existingIds.has(expected.id)) continue;
     const matched = output.seats.find(seat =>
-      seat.estimated
+      !seat.id
       && Math.abs(seat.anchors.occupant.x - expected.anchors.occupant.x) < width * 0.18
       && Math.abs(seat.anchors.occupant.z - expected.anchors.occupant.z) < length * 0.14);
     if (matched) {
@@ -2448,31 +2449,10 @@ export class VehicleSystem {
       anchors.exit=anchors.exit.clone().setX(side*Math.abs(anchors.exit.x));
     }
     veh.activeSeat = { ...seat, anchors, reserved:true };
-    const waypoints=[];
-    const side=Math.sign(anchors.entry.x);
-    const hw=veh.half.x+.57, end=veh.half.z+.6;
-    if (side*localPlayer.x < hw-.12 && (side*localPlayer.x<0 || Math.abs(localPlayer.z)>veh.half.z)) {
-      const z=localPlayer.z>=0 ? end : -end;
-      if(Math.abs(localPlayer.z)<end && side*localPlayer.x<0)
-        waypoints.push(veh.root.localToWorld(new THREE.Vector3(-side*hw,0,z)));
-      waypoints.push(veh.root.localToWorld(new THREE.Vector3(side*hw,0,z)));
-    }
-    const entry = this._vehicleAnchorWorld(veh, 'entry');
-    const occupant = this._vehicleAnchorWorld(veh, 'occupant');
-    if (!entry || !occupant) { veh.activeSeat = null; return false; }
-    const sampled = this.world?.groundHeightAt?.(entry.x, entry.z, player.pos.y + 1.4);
-    if (Number.isFinite(sampled) && Math.abs(sampled - entry.y) < 1.2) entry.y = sampled;
     player.char?.setFirstPerson(false);
     this._removeParkedCollider(veh);
-    veh.def.occupied = true;
-    player.vel?.set?.(0, 0, 0);
-    player.actionAnimation = null;
-    this._enterState = {
-      mode: 'enter', phase: 'approach', veh, seat,
-      t: 0, start: player.pos.clone(), approach: waypoints.shift() || entry, waypoints, entry,
-      duration: 2.65,
-      stalled: 0,
-    };
+    player._animationVelocityX = player._animationVelocityZ = 0;
+    this._finishEnter(veh, player);
     return true;
   }
 
@@ -2580,23 +2560,6 @@ export class VehicleSystem {
     this._finishExit(v,player,this._findExitPosition(v,player) || player.pos,v.yaw);
   }
 
-  _cancelEnter(player, state) {
-    releasePanel(state);
-    player.char?.setFirstPerson(!!player.firstPerson);
-    this._enterState = null;
-    state.veh.def.occupied = false;
-    state.veh.activeSeat = null;
-    this._addParkedCollider(state.veh);
-    player.pos.copy(state.start);
-    player.vel?.set?.(0, 0, 0);
-    player.actionAnimation = null;
-    player.char?.setState?.(player.getState(), 0);
-    if (this.physics) {
-      this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
-      this.physics.setPlayerCollisionEnabled(true);
-    }
-  }
-
   exit(player) {
     const veh = this.driver;
     if (!veh || this._enterState || Math.abs(Number(veh.speed) || 0) > 1.25) return false;
@@ -2664,70 +2627,19 @@ export class VehicleSystem {
     const step = Math.min(Math.max(Number(dt) || 0, 0), 0.05);
     state.t += step;
 
-    if (state.mode === 'enter' && state.phase === 'approach') {
-      const dx = state.approach.x - player.pos.x;
-      const dz = state.approach.z - player.pos.z;
-      const distance = Math.hypot(dx, dz);
-      const move = Math.min(distance, 2.7 * step);
-      if (distance > 0.015 && move > 0) {
-        const mx = dx / distance * move, mz = dz / distance * move;
-        const nextX = player.pos.x + mx, nextZ = player.pos.z + mz;
-        if (this.world?.colliderAt?.(nextX, nextZ, player.radius || 0.42)) {
-          state.stalled += step;
-          player._animationVelocityX = player._animationVelocityZ = 0;
-        } else {
-          player.pos.x = nextX; player.pos.z = nextZ;
-          player._animationVelocityX = mx / Math.max(step, 1e-4);
-          player._animationVelocityZ = mz / Math.max(step, 1e-4);
-          player.yaw = Math.atan2(-dx, -dz); player.bodyYaw = player.yaw;
-          player.phase = (player.phase || 0) + step * 7.5;
-          const support = this.world?.groundHeightAt?.(player.pos.x, player.pos.z, player.pos.y + 0.25);
-          if (Number.isFinite(support) && Math.abs(support - player.pos.y) < 0.45) player.pos.y = support;
-          state.stalled = 0;
-        }
-      } else {
-        player._animationVelocityX = player._animationVelocityZ = 0;
-      }
-      player.char?.setState?.(player.getState(), step);
-      player.char?.update?.(step);
-      if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
-      if (distance <= 0.09) {
-        if (state.approach!==state.entry) {
-          state.approach=state.waypoints.shift() || state.entry;
-          state.t=0;
-          return true;
-        }
-        state.fromRotation=player.char.root.quaternion.clone();
-        state.phase = 'enter'; state.t = 0; state.start = player.pos.clone();
-        player.actionAnimation = 'enter_vehicle';
-        if (this.physics) this.physics.setPlayerCollisionEnabled(false);
-      } else if (state.stalled > 0.75 || state.t > 3.8) {
-        this._cancelEnter(player, state);
-        return false;
-      }
-      return true;
-    }
-
     const progress=Math.min(1,state.t/state.duration);
     sampleCabin(state.veh,player,state,progress,this.audio);
     if (progress>=1) {
-      if (state.mode==='enter') this._finishEnter(state.veh,player);
-      else this._finishExit(state.veh,player,state.target,state.yaw);
+      this._finishExit(state.veh,player,state.target,state.yaw);
     }
     return true;
   }
 
   updateDoorCamera(dt,player) {
-    const {veh,phase}=this._enterState;
+    const {veh}=this._enterState;
     const side=Math.sign(veh.activeSeat.anchors.entry.x);
     const target=veh.root.localToWorld(new THREE.Vector3(side*4.1,1.55,-2.35));
     const focus=veh.root.localToWorld(new THREE.Vector3(side*.62,.86,(veh.activeSeat.door||veh.fit).rear+.36));
-    if(phase==='approach'){
-      focus.lerp(player.pos.clone().add(new THREE.Vector3(0,.85,0)),.68);
-      const away=player.pos.clone().sub(veh.pos).setY(0).normalize();
-      target.copy(player.pos).addScaledVector(away,3.5);
-      target.y+=1.9;
-    }
     this.camera.position.lerp(target,1-Math.exp(-dt*6));
     this.camera.lookAt(focus);
   }

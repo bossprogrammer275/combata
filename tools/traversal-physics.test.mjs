@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { Vector3 } from 'three';
+import { findCrossing, planCrossing } from '../js/npc-system/crossing.js';
 import assert from 'node:assert/strict';
 import {
   buildObstacleClimbPath,
@@ -190,4 +192,44 @@ test('vertical capsule clearance preserves floor contact but rejects low walls a
   assert.equal(capsuleIntersectsAabb({ x: 0, y: 0, z: 0 }, 0.42, 1.8, wall), true);
   assert.equal(capsuleIntersectsAabb({ x: 0, y: 0, z: 0 }, 0.42, 1.8, overhead), true);
   assert.equal(capsuleIntersectsAabb({ x: 0, y: 0, z: 0 }, 0.42, 1.8, safelyAboveHead), false);
+});
+
+test('a second climb can start directly from a crate or a raised dock', () => {
+  const box = (z, depth, y) => ({ min: new Vector3(-2, 0, z), max: new Vector3(2, y, z + depth) });
+  const crate = box(0, 1, 1);
+  const dock = box(1, 5, 2);
+  const world = {
+    climbables: [crate, dock],
+    groundHeightAt: () => 0,
+    isCapsuleClearAt: (pos, r, h) => !world.climbables.some(b => capsuleIntersectsAabb(pos, r, h, b)),
+  };
+  const first = findCrossing(world, new Vector3(0, 0, -0.6), Math.PI);
+  assert.equal(first.stand, true);
+  const plan = planCrossing({}, first);
+  const landing = plan.root(plan.duration).pos;
+  assert.ok(landing.distanceTo(first.end) < 1e-6);
+  const next = findCrossing(world, landing, Math.PI);
+  assert.equal(next.collider, dock);
+  assert.equal(next.end.y, 2);
+  assert.ok(next.end.z < 1.6);
+  const fence = box(2.2, 0.3, 3);
+  world.climbables.push(fence);
+  world.hasTraversalSupport = p => p.y === 2 && p.z < 6;
+  const over = findCrossing(world, next.end, Math.PI);
+  assert.equal(over.stand, false);
+  assert.equal(over.end.y, 2);
+  assert.ok(over.end.z > fence.max.z);
+});
+
+test('the approach side determines climb depth and a blocked landing cancels it', () => {
+  const world = {
+    climbables: [{ min: new Vector3(0, 0, 0), max: new Vector3(1, 1.2, 5) }],
+    groundHeightAt: () => 0,
+    isCapsuleClearAt: () => true,
+  };
+  const start = new Vector3(0.5, 0, -0.6);
+  assert.equal(findCrossing(world, start, Math.PI).depth, 5);
+  assert.equal(findCrossing(world, new Vector3(-0.6, 0, 2), -Math.PI / 2).depth, 1);
+  world.isCapsuleClearAt = p => p.z < 0;
+  assert.equal(findCrossing(world, start, Math.PI), null);
 });

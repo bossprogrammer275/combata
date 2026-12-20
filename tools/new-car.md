@@ -91,6 +91,13 @@ mycar: {
 
 Set a real vehicle-specific mass, drivetrain, powertrain and tyre/suspension tune. An EV profile needs its motor torque/power curve and regenerative braking. A combustion profile needs its engine torque curve, gear ratios, final drive and shift behaviour.
 
+### Seat and footwell calibration
+
+1. Fit the body length and nose first. Record the pelvis on the cushion for each row in the fitted vehicle frame in `js/vehicle-rig.js`. Keep tyre contact at ground level. The cabin floor is the surface under the shoes inside the car and can change height between rows.
+2. Spawn the car. `fitCabin` casts two short downward rays, 11.5 cm either side of each seat's footwell centre, against the imported model. It uses the higher contact when both surfaces face upward and agree within 5.5 cm. Missing or inconsistent hits use an estimate based on the sill and seat. Check the reported source and height for every seat with `npm run test:fit` while the server is running.
+3. Inspect the footwell from the side. Check that neither ray found trim or the base of the front seat. For a manual correction, use the seat component's accepted `vehicle-seat` interaction in its calibration sidecar. Set `interaction.seatId` to the layout ID, such as `driver` or `front-passenger`. Include `anchors.floor` as an XYZ point directly between the heels on the carpet, in the same **component-local coordinates** as `occupant`, `entry` and `exit`. Keep the point ahead of and below the pelvis. The loader transforms the point into the fitted frame before solving the legs. A valid reviewed point takes priority over ray hits.
+4. Press E at each seat. The player should appear immediately, with the pelvis fixed and both knees bending forward. The core rig places each ankle 8.92 cm above the floor. Inspect shoe soles, pedals, knees and dashboard clearance in the driver and passenger poses. Check the exit path separately. The exit still uses its animation.
+
 ## 3. Calibrate the driver's interior camera
 
 Open the game, press **F6** to open Asset Lab, or visit `/tools/asset-lab.html` directly.

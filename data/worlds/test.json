@@ -352,7 +352,7 @@
       "name": "Plastic Crates",
       "x": 96,
       "z": 68,
-      "elevation": 4.176,
+      "elevation": 0,
       "targetH": 1.1,
       "climbable": true
     },
@@ -361,7 +361,7 @@
       "name": "Wooden Bench",
       "x": 22,
       "z": 30,
-      "elevation": 8.866,
+      "elevation": 0,
       "targetH": 1.1
     },
     {

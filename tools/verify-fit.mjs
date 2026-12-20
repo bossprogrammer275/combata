@@ -90,13 +90,34 @@ try {
       dress(c, {});
       const car = (window.car = await v.spawn({ kind, x: 0, z: 0, ry: Math.PI }));
       const { rig } = w;
-      let worst = 0;
+      let worst = 0, ankleError = 0;
       const seats = car.interactionAnchors.seats;
       const positions = [];
+      const soleOffsets = [];
       for (const seat of seats) {
         p.pos.copy(car.root.localToWorld(seat.anchors.entry.clone()));
         if (!v.enter(car, p, seat.id)) throw Error('Unavailable ' + seat.id);
-        tick(190);
+        if (v._enterState || v.driver !== car) throw Error('Entry delayed');
+        for (const side of ['Left', 'Right']) {
+          const foot = car.root.worldToLocal(rig.pos(side + 'Foot'));
+          const error = Math.abs(foot.y - 0.0892 - seat.anchors.floor.y);
+          ankleError = Math.max(ankleError, error);
+          if (error > 0.005) throw Error('Foot misses floor ' + kind + ' ' + seat.id + ' ' + error);
+        }
+        tick(2);
+        scene.updateMatrixWorld(true);
+        const local = car.root.matrixWorld.clone().invert();
+        const soles = [Infinity, Infinity];
+        for (const shoe of rig.skinned.filter(mesh => mesh.name === 'shoes01obj')) {
+          shoe.skeleton.update();
+          const point = new T.Vector3();
+          for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+            shoe.getVertexPosition(i, point).applyMatrix4(shoe.matrixWorld).applyMatrix4(local);
+            const index = point.x < seat.anchors.floor.x ? 0 : 1;
+            soles[index] = Math.min(soles[index], point.y - seat.anchors.floor.y);
+          }
+        }
+        soleOffsets.push(...soles);
         if (v.driver !== car || car.activeSeat.id !== seat.id) throw Error('Wrong seat ' + seat.id);
         const hip = car.root.worldToLocal(rig.pos('Hips'));
         if (hip.distanceTo(seat.anchors.occupant) > 0.005 || positions.some((o) => o.distanceTo(hip) < 0.24))
@@ -128,11 +149,25 @@ try {
       v.toggleInteriorView();
       tick(55, { right: 1 });
       for (let i = 0; i < 45; i++) v.updateChaseCamera(0.05, {}, p);
-      return { kind, seats: seats.length, worstPalmErrorMm: worst * 1000 };
+      return { kind, minSole: Math.min(...soleOffsets), maxSole: Math.max(...soleOffsets), floors: seats.map(s => [s.floorSource, s.anchors.floor.y]), ankleError, seats: seats.length, worstPalmErrorMm: worst * 1000 };
     }, kind);
     console.log(result);
     await shot(kind + '-wheel');
     assert.ok(result.worstPalmErrorMm < 6, kind);
+    assert.ok(result.minSole >= -0.002 && result.maxSole < 0.002, kind + " shoe clearance");
+    await page.evaluate(() => {
+      v.toggleInteriorView();
+      const { occupant, floor } = car.activeSeat.anchors;
+      car.fit.model.visible = false;
+      const mat = new T.Mesh(new T.BoxGeometry(0.6, 0.025, 1.1), new T.MeshStandardMaterial({ color: 0x404752 }));
+      mat.position.copy(floor).add(new T.Vector3(0, -0.0125, -0.15));
+      car.root.add(mat);
+      cam.position.copy(car.root.localToWorld(occupant.clone().add(new T.Vector3(2.55, 0.16, 0.7))));
+      cam.lookAt(car.root.localToWorld(occupant.clone().add(new T.Vector3(0, 0.27, 0.25))));
+      cam.fov = 34;
+      cam.updateProjectionMatrix();
+    });
+    await shot(kind + '-floor');
     await page.evaluate(() => {
       v.resetOccupant(p);
       scene.remove(car.root);

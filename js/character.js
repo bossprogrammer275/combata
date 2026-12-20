@@ -12,7 +12,7 @@ const PLAYER_ANIMATION_KEYS = Object.freeze([
   'crouch_idle', 'crouch_walk', 'crouch_walk_aim',
   'rifle_aim_idle', 'crouch_aim_idle', 'reload_idle', 'jump_idle',
   'obstacle_climb', 'ladder_climb_up',
-  'punch', 'block', 'hit_reaction', 'knocked_down', 'enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'
+  'punch', 'block', 'hit_reaction', 'knocked_down', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'
 ]);
 let _baseGroup = null;
 let _clips = {};
@@ -110,7 +110,7 @@ export class Character {
     for (const [key, clip] of Object.entries(_clips)) {
       const action = this._mixer.clipAction(clip, clone);
       action.enabled = true;
-      const oneShot = ['jump_idle', 'reload_idle', 'obstacle_climb', 'punch', 'block', 'hit_reaction', 'knocked_down', 'enter_vehicle', 'exit_vehicle'].includes(key);
+      const oneShot = ['jump_idle', 'reload_idle', 'obstacle_climb', 'punch', 'block', 'hit_reaction', 'knocked_down', 'exit_vehicle'].includes(key);
       action.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
       action.clampWhenFinished = oneShot;
       action.reset();
@@ -184,7 +184,7 @@ export class Character {
       weapon.aim = Number(state.aim) || 0;
       weapon.pitch = Number(state.pitch) || 0;
       weapon.aimYaw = Number(state.aimYaw) || 0;
-      weapon.gun.visible = !['enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'].includes(desired);
+      weapon.gun.visible = !['exit_vehicle', 'vehicle_driver_idle', 'sit_idle'].includes(desired);
     }
 
 

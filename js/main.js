@@ -1253,8 +1253,14 @@ class Game {
           }
           break;
         case 'KeyX': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.input.throwGrenade = true; break;
-        case 'KeyF': if (this.state === 'playing' && this.nearLoot) this.lootPickup(); else I.climb = true; e.preventDefault(); break;
-        case 'KeyZ': if (this.state === 'playing') I.climb = true; e.preventDefault(); break;
+        case 'KeyF':
+        case 'KeyZ':
+          if (this.state === 'playing' && !this.vehicles?.driver) {
+            if (e.code === 'KeyF' && this.nearLoot) this.lootPickup();
+            else I.climb = true;
+          }
+          e.preventDefault();
+          break;
         case 'F9':
           if (this.state === 'playing' && this.vehicles) {
             const enabled = this.vehicles.togglePhysicsDebug();
@@ -1366,9 +1372,7 @@ class Game {
       switch (e.code) {
         case 'ShiftLeft': case 'ShiftRight': I.sprint = false; break;
         case 'Space': I.jump = false; break;
-        case 'KeyF': I.climb = false; break;
         case 'KeyH': I.guard = false; break;
-        case 'KeyZ': I.climb = false; break;
       }
     });
     addEventListener('blur', () => {
@@ -1739,6 +1743,8 @@ class Game {
     } else {
       this.player.update(dt, this.input);
     }
+    // Consume a tap once, even when keydown and keyup share a slow frame.
+    this.input.climb = false;
     if (this.physics && this.physics.world) {
       this.physics.step(dt, (physicsDt) => {
         if (this.vehicles) this.vehicles.stepPhysics(physicsDt);
@@ -1783,9 +1789,9 @@ class Game {
       const nearClimb = !driving && !this.player.skydive && this.player.onGround && !this.player.nearPortal && this.player.nearestClimbable();
       cpEl.classList.toggle('hidden', !nearClimb || !!this.player.climbing);
       if (nearClimb) {
-        cpEl.textContent = nearClimb.type === 'fence'
-          ? 'PRESS [Z] TO JUMP THE FENCE'
-          : 'PRESS [Z] TO CLIMB';
+        cpEl.textContent = !nearClimb.stand
+          ? 'PRESS [Z] TO CLIMB OVER'
+          : 'PRESS [Z] TO CLIMB ON TOP';
       }
     }
 

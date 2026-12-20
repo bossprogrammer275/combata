@@ -62,6 +62,20 @@ try {
     console.log('Rendered', name);
   };
   await capture('spawn');
+  const bench = await evaluate(async () => {
+    const T = await import('three');
+    let bench;
+    g.scene.traverse(m => { if (m.userData.npcInteractionAssetUrl?.includes('wooden_bench')) bench = m; });
+    const box = new T.Box3().setFromObject(bench, true);
+    const at = box.getCenter(new T.Vector3());
+    const error = box.min.y - g.world.groundHeightAt(at.x, at.z);
+    g.camera.position.copy(at).add(new T.Vector3(1.6, 0.45, 2.2));
+    g.camera.lookAt(at);
+    return error;
+  });
+  console.log('Bench ground error', bench);
+  assert.ok(Math.abs(bench) < 0.02);
+  await capture('bench');
   await page.keyboard.press('q');
   assert.equal(
     await evaluate(() => {
@@ -166,6 +180,41 @@ try {
       'Safe landing at ' + x,
     );
   }
+  // Return over the last fence using the actual landing pose, without
+  // teleporting, resetting the character or clearing any interaction flags.
+  await evaluate(() => { p.yaw = p.bodyYaw = 0; step(2); });
+  await page.keyboard.press('z');
+  await evaluate(() => step(1));
+  assert.ok(await evaluate(() => p.climbing), 'Repeat from the other side');
+  await page.waitForFunction(() => p._traversal.ready);
+  assert.ok(await evaluate(() => { step(270); return p.onGround && !p.climbing && p.pos.z < 55.6; }));
+  for (const [x, z, top] of [[8, 54.85, 1.55], [30, 53.6, 1.2]]) {
+    const base = await page.evaluate(({x,z}) => {
+      p.pos.set(x, g.world.groundHeightAt(x, z), z);
+      g.physics.setPlayerPosition(...p.pos.toArray());
+      p.yaw = p.bodyYaw = Math.PI;
+      p.vel.set(0, 0, 0);
+      step(10);
+      const base = p.nearestClimbable().collider.min.y;
+      g.input.climb = true;
+      step(1);
+      return base;
+    }, {x,z});
+    assert.ok(await evaluate(() => p.climbing), 'Climb onto ' + x);
+    await page.waitForFunction(() => p._traversal.ready);
+    const landing = await evaluate(() => {
+      step(170);
+      const pos = p.pos.clone();
+      step(60);
+      g.input.climb = false;
+      step(1);
+      return { grounded: p.onGround, pos: p.pos.toArray(), drift: pos.distanceTo(p.pos), climbing: p.climbing };
+    });
+    console.log('Platform', landing);
+    assert.ok(landing.grounded && !landing.climbing && landing.drift < 0.025);
+    assert.ok(Math.abs(landing.pos[1] - base - top) < 0.04 && landing.pos[2] - z < 1.4);
+    await capture('platform-' + x);
+  }
   assert.ok(
     await evaluate(() => {
       const a = (window.car = v.vehicles.find((b) => b.kind === 'bugatti'));
@@ -180,7 +229,8 @@ try {
   );
   await page.keyboard.press('1');
   await page.keyboard.press('e');
-  await evaluate(() => step(75));
+  assert.ok(await evaluate(() => v.driver === car && !v._enterState && c.root.parent === car.root));
+  await evaluate(() => step(1));
   await capture('enter');
   console.log(
     'Seat',
@@ -225,7 +275,8 @@ try {
   await page.keyboard.press('e');
   assert.ok(
     await evaluate(() => {
-      step(450);
+      if (v.driver !== car || v._enterState) return false;
+      step(3);
       g.input.forward = 1;
       g.input.right = 1;
       step(25);

@@ -58,6 +58,41 @@ const measurements = {
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 const ease = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
 
+// Sample both shoe positions once in the fitted vehicle frame. Reject
+// steep trim, underbody faces and seat cushions above the footwell.
+function fitFloor(v, seat) {
+  const { occupant: hip, floor } = seat.anchors;
+  if (floor && floor.y < hip.y && floor.z > hip.z) {
+    seat.floorSource = 'reviewed';
+    return floor;
+  }
+  const low = hip.y < 0.55;
+  const point = hip.clone();
+  point.z += low ? 0.59 : seat.row === 'front' ? 0.46 : 0.39;
+  const down = vec(0, -1, 0).transformDirection(v.root.matrixWorld);
+  const levels = [];
+  for (const side of [-1, 1]) {
+    const start = point.clone().add(vec(side * 0.115, -0.085, 0));
+    const ray = new T.Raycaster(v.root.localToWorld(start), down, 0, 0.49);
+    for (const hit of ray.intersectObject(v.fit.model, true)) {
+      const y = v.root.worldToLocal(hit.point).y;
+      if (!hit.face || y < 0.075) continue;
+      const normal = hit.face.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(hit.object.matrixWorld));
+      if (normal.dot(down) > -0.82) continue;
+      levels.push(y);
+      break;
+    }
+  }
+  if (levels.length === 2 && Math.abs(levels[0] - levels[1]) < 0.055) {
+    seat.floorSource = 'geometry';
+    point.y = Math.max(...levels);
+  } else {
+    seat.floorSource = 'estimated';
+    point.y = Math.max(0.08, Math.min(v.fit.sill - 0.055, hip.y - (low ? 0.16 : 0.38)));
+  }
+  return point;
+}
+
 export function fitCabin(v, model) {
   const [width, roof, length, x, y, z, hinge, rear, sill, top, skin] =
     measurements[v.kind] || measurements.escalade;
@@ -93,6 +128,7 @@ export function fitCabin(v, model) {
       a.entry.set(side * (v.half.x + 0.51), 0, a.occupant.z - 0.22);
       a.exit.set(side * (v.half.x + 0.84), 0, a.occupant.z - 0.24);
     }
+    a.floor = fitFloor(v, seat);
   }
   const seat = v.interactionAnchors.driverSeat?.anchors;
   if (!seat) return;
@@ -195,8 +231,7 @@ export function sampleCabin(v, player, state, progress, audio) {
   const hip = v.activeSeat.anchors.occupant,
     side = Math.sign(v.activeSeat.anchors.entry.x) || 1;
   const door = v.activeSeat.door || v.fit;
-  const entering = state?.mode === 'enter';
-  const t = state ? (entering ? progress : 1 - progress) : 1;
+  const t = state ? 1 - progress : 1;
   const open = ease(t, 0.05, 0.31) * (1 - ease(t, 0.73, 0.99));
   if (state && open > 0) {
     if (!state.panel) {
@@ -209,11 +244,19 @@ export function sampleCabin(v, player, state, progress, audio) {
     audio?.door?.(true);
   }
   const seated = v.activeSeat.role === 'driver' ? 'vehicle_driver_idle' : 'sit_idle';
-  const clip = entering ? 'enter_vehicle' : 'exit_vehicle';
+  // Capture flat shoe orientations once from this character's idle take.
+  if (!c.flatShoes) {
+    c.sampleSeat(null, 0, 'idle', 1);
+    c.root.updateWorldMatrix(true, true);
+    const inverse = c.root.getWorldQuaternion(new T.Quaternion()).invert();
+    c.flatShoes = {};
+    for (const foot of ['LeftFoot', 'RightFoot'])
+      c.flatShoes[foot] = inverse.clone().multiply(rig.quat(foot));
+  }
   const blend = ease(t, 0.62, 0.88);
   c.sampleSeat(
-    clip,
-    entering ? 0.16 + 0.83 * t : 0.05 + 0.74 * (1 - t),
+    'exit_vehicle',
+    0.05 + 0.74 * (1 - t),
     seated,
     blend,
     seated === 'sit_idle' ? v.seatedTime || 0 : 0,
@@ -221,28 +264,18 @@ export function sampleCabin(v, player, state, progress, audio) {
   const anchor = hip.clone();
   const rotation = new T.Quaternion();
   if (state) {
-    const outside = v.root.worldToLocal((entering ? state.start : state.target).clone());
+    const outside = v.root.worldToLocal(state.target.clone());
     const slide = ease(t, 0.32, 0.66);
     anchor.lerpVectors(outside, hip, slide);
     anchor.y =
       T.MathUtils.lerp(outside.y + 0.94, hip.y, ease(t, 0.32, 0.55)) - 0.032 * Math.sin(Math.PI * slide);
     if (v.activeSeat.row === 'third') anchor.z = T.MathUtils.lerp(outside.z, hip.z, ease(t, 0.53, 0.84));
     anchor.z += 0.12 * Math.sin(Math.PI * slide);
-    rotation.setFromAxisAngle(vec(0, 1, 0), -Math.PI * 0.5 * (1 - ease(t, 0.56, 0.84)) * (entering ? 1 : 0));
-    rotation.premultiply(v.root.getWorldQuaternion(new T.Quaternion()));
-    if (entering) rotation.slerp(state.fromRotation, 1 - ease(t, 0, 0.2));
+    rotation.copy(v.root.getWorldQuaternion(new T.Quaternion()));
     v.root.localToWorld(anchor);
   }
-  // The supplied entry take approaches from the left. Reflect the local
-  // motion at the model boundary for right-hand doors, keeping rig coordinates
-  // and the character root right-handed for IK, cameras and subsequent play.
   const mirror = !!state && side < 0 && blend < 1;
   c.model.scale.x = Math.abs(c.model.scale.x) * (mirror ? -1 : 1);
-  if (mirror && entering) {
-    const local = v.root.quaternion.clone().invert().multiply(rotation);
-    local.y = -local.y;
-    rotation.copy(v.root.quaternion).multiply(local);
-  }
   c.root.quaternion.copy(rotation);
   c.root.position.copy(anchor);
   c.root.updateWorldMatrix(true, true);
@@ -250,10 +283,11 @@ export function sampleCabin(v, player, state, progress, audio) {
   c.root.parent.worldToLocal(worldHip);
   c.root.position.add(anchor.sub(worldHip));
   c.root.updateWorldMatrix(true, true);
+  const ankle = sign => v.activeSeat.anchors.floor.clone().add(vec(sign * 0.115, 0.0892, 0));
   // Each foot crosses the sill separately. Raise the trailing shoe before
   // drawing the knee into the cabin, in reverse order on the way out.
   if (state) {
-    const outside = v.root.worldToLocal((entering ? state.start : state.target).clone());
+    const outside = v.root.worldToLocal(state.target.clone());
     for (const sign of [-1, 1]) {
       const name = (mirror ? -sign : sign) > 0 ? 'LeftFoot' : 'RightFoot';
       const lead = sign !== side;
@@ -261,7 +295,7 @@ export function sampleCabin(v, player, state, progress, audio) {
       const target = outside
         .clone()
         .add(vec(-side * 0.1, 0.115, -sign * side * 0.14))
-        .lerp(hip.clone().add(vec(sign * 0.115, -Math.min(0.31, hip.y - 0.135), 0.43)), step);
+        .lerp(ankle(sign), step);
       target.y += Math.sin(Math.PI * step) * (v.fit.sill * 0.65 + 0.07);
       const pole = target.clone().add(vec(0, 0.42, 0.6));
       const weight = ease(t, 0.18, 0.33) * (1 - ease(t, 0.72, 0.88));
@@ -278,6 +312,11 @@ export function sampleCabin(v, player, state, progress, audio) {
   if (blend > 0) {
     for (const sign of [-1, 1]) {
       const hand = sign > 0 ? 'Left' : 'Right';
+      const foot = hand + 'Foot';
+      const knee = hip.clone().add(vec(sign * 0.15, 0.36, 0.51));
+      rig.ik(foot, v.root.localToWorld(ankle(sign)), { pole: v.root.localToWorld(knee), weight: blend });
+      const flat = v.root.getWorldQuaternion(new T.Quaternion()).multiply(c.flatShoes[foot]);
+      rig.setWorldQuaternion(foot, flat, blend);
       if (v.activeSeat.role === 'driver') {
         const contact = gripPoint(v, sign);
         const pole = hip.clone().add(vec(sign * 0.34, 0.02, 0.08));

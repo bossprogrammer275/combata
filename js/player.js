@@ -321,12 +321,12 @@ export class Player {
       const headY = this.pos.y + 1.55;
       const normal = this._traversal?.normal || this._climbWallNormal || new THREE.Vector3(0, 0, 1);
       const camPos = new THREE.Vector3(
-        this.pos.x + normal.x * 4.2,
-        headY + 1.55,
-        this.pos.z + normal.z * 4.2,
+        this.pos.x + normal.x * 2.95,
+        headY + 0.86,
+        this.pos.z + normal.z * 2.95,
       );
       this.camera.position.lerp(camPos, Math.min(1, dt * 5.5));
-      this.camera.lookAt(this.pos.x - normal.x * 0.35, headY + 0.15, this.pos.z - normal.z * 0.35);
+      this.camera.lookAt(this.pos.x - normal.x * 0.35, headY - 0.4, this.pos.z - normal.z * 0.35);
       if (!importedInteraction) {
         this.syncCharacter(dt);
         if (this.char.update) this.char.update(dt);
@@ -561,8 +561,8 @@ export class Player {
       // When AIMING: pull in close and slide to the SIDE of the head (over-the-
       // shoulder), so the player lines up opponents like an over-shoulder 3rd
       // person. When hip/looking: a relaxed behind-the-back orbit.
-      const boom = 4.4 - this.aimAmount * 2.6;
-      const side = this.aimAmount * 0.9;           // lateral shoulder offset when aiming
+      const boom = 2.22 - this.aimAmount * 0.42;
+      const side = 0.34 + this.aimAmount * 0.56;           // lateral shoulder offset when aiming
       const origin = new THREE.Vector3(this.pos.x, headY, this.pos.z);
       const toCam = new THREE.Vector3(-fwdX, -fwdY, -fwdZ);
       let camPos = origin.clone()
@@ -586,7 +586,7 @@ export class Player {
       }
       this.camera.position.copy(camPos);
       // aim slightly past the shoulder so the gun/man lines up with the target
-      this.camera.lookAt(this.pos.x + fwdX * 3, headY + fwdY * 3 + 0.1, this.pos.z + fwdZ * 3);
+      this.camera.lookAt(this.pos.x + fwdX * 3, headY + fwdY * 3 + 0.1 - 0.6 * (1 - this.aimAmount), this.pos.z + fwdZ * 3);
     }
 
     // FOV
@@ -640,7 +640,7 @@ export class Player {
       }
     }
     this._traversal = null;
-    this._traversalCooldown = aborted ? 0.6 : 0.18;
+    this._traversalCooldown = aborted ? 0.6 : 0;
     this._climbPhase = null;
     this.climbing = false;
     this.climbTarget = null;
@@ -688,7 +688,7 @@ export class Player {
 
   nearestClimbable() {
     if (!this.world) return null;
-    return findCrossing(this.world, this.pos, this.yaw, this.radius)?.collider || null;
+    return findCrossing(this.world, this.pos, this.yaw, this.radius);
   }
 
   // nearest walkable rooftop within reach of the player (for the "press Y" prompt)
@@ -747,7 +747,7 @@ export class Player {
       // is needed here.
       // step-up: low cover / stair treads. We snap feet onto the top of the step so the
       // player walks up smoothly WITHOUT needing the mantle (climb) key.
-      if (dy === 0 && c.max.y - feet <= 1.2 && this.onGround) {
+      if (dy === 0 && c.max.y - feet <= 0.45 && this.onGround) {
         this.pos.y = c.max.y; this.vel.y = 0; this.onGround = true; landedOnCollider = true; continue;
       }
       if (dx > 0) this.pos.x = c.min.x - r; else if (dx < 0) this.pos.x = c.max.x + r;

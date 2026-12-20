@@ -5,7 +5,7 @@ import { Plan, ss, fade } from '../../data/models/npc/npc_core_001/npc-interacti
 // promote an arbitrary wall, vehicle or unreviewed sidecar into a climb.
 export function findCrossing(world, start, yaw, radius = 0.42) {
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const reviewed = world.findTraversalCandidateHit?.(start, yaw, 1.8);
+  const reviewed = world.findTraversalCandidateHit?.(start, yaw, 1.15);
   const candidates = new Set(world.climbables || []);
   if (
     reviewed?.candidate?.accepted &&
@@ -18,29 +18,39 @@ export function findCrossing(world, start, yaw, radius = 0.42) {
     const { min, max } = collider;
     const height = max.y - start.y;
     if (height < 0.55 || height > 2.75 || min.y > start.y + 0.32) continue;
-    const axis = max.x - min.x < max.z - min.z ? 'x' : 'z';
+    // Measure the face in front of the character. Walking up to the
+    // narrow end of a long box must still allow a climb onto its top.
+    const axis = start.x < min.x || start.x > max.x ? 'x' : 'z';
+    if (Math.abs(forward[axis]) < 0.55) continue;
     const across = axis === 'x' ? 'z' : 'x';
-    if (
-      Math.abs(forward[axis]) < 0.55 ||
-      start[across] < min[across] + 0.19 ||
-      start[across] > max[across] - 0.19
-    )
-      continue;
     const depth = max[axis] - min[axis];
-    if (depth > 1.23) continue;
+    const stand = depth >= 2 * radius + 0.06;
+    const margin = stand ? radius : 0.22;
+    if (start[across] < min[across] + margin || start[across] > max[across] - margin) continue;
     const sign = Math.sign(forward[axis]);
     const edge = start.clone();
     edge[axis] = sign > 0 ? min[axis] : max[axis];
     const distance = sign * (edge[axis] - start[axis]);
-    if (distance < 0.12 || distance > 1.8 || distance >= (best?.distance ?? Infinity)) continue;
+    if (distance < 0.12 || distance > 1.15 || distance >= (best?.distance ?? Infinity)) continue;
     const direction = new THREE.Vector3();
     direction[axis] = sign;
-    const end = edge.clone().addScaledVector(direction, depth + radius + 0.32);
-    end.y = world.groundHeightAt(end.x, end.z, start.y + 0.6);
-    if (!Number.isFinite(end.y) || Math.abs(start.y - end.y) > 0.65) continue;
-    if (!world.isCapsuleClearAt(end, radius)) continue;
+    // Stop one footprint inside a platform. Only a thin barrier requires
+    // a landing on the far side. Never search across an entire rooftop.
+    const advance = stand ? Math.min(depth / 2, radius + 0.12) : depth + radius + 0.16;
+    const end = edge.clone().addScaledVector(direction, advance);
+    if (stand) {
+      end.y = max.y;
+    } else {
+      end.y = world.groundHeightAt(end.x, end.z, start.y + 0.6);
+      // Terrain queries omit elevated boxes. A fence on a dock must
+      // return to that dock if the same surface continues beyond it.
+      if (start.y > end.y + 0.14 && world.hasTraversalSupport?.(end.clone().setY(start.y), radius))
+        end.y = start.y;
+      if (!Number.isFinite(end.y) || Math.abs(start.y - end.y) > 0.65) continue;
+    }
+    if (!world.isCapsuleClearAt(end, radius, 1.82)) continue;
     let blocked = false;
-    for (let d = -0.34; d <= depth + radius; d += 0.2) {
+    for (let d = -0.34; d <= advance; d += 0.2) {
       const above = edge
         .clone()
         .addScaledVector(direction, d)
@@ -50,7 +60,7 @@ export function findCrossing(world, start, yaw, radius = 0.42) {
         break;
       }
     }
-    if (!blocked) best = { collider, start: start.clone(), end, edge, direction, distance, height, depth };
+    if (!blocked) best = { collider, start: start.clone(), end, edge, direction, distance, height, depth, stand };
   }
   return best;
 }
@@ -59,14 +69,14 @@ export function findCrossing(world, start, yaw, radius = 0.42) {
 // phase of Jumping.fbx, then absorb the landing with the crouch take.
 // Phase times are normalized to the source clips, distances are metres.
 export function planCrossing(rig, crossing) {
-  const { start, end, edge, direction, distance, height, depth } = crossing;
+  const { start, end, edge, direction, distance, height, depth, stand } = crossing;
   const yaw = Math.atan2(direction.x, direction.z);
   const lateral = new THREE.Vector3(direction.z, 0, -direction.x);
-  const vault = height < 1.24;
+  const vault = !stand && height < 1.24;
   const approach = Math.max(0.1, (distance - 0.48) / 2.1);
   const pull = vault ? 0.55 : 0.95 + 0.64 * (height - 1.24);
-  const travel = 0.34 + depth * 0.34;
-  const fall = Math.sqrt((2 * (edge.y + height + 0.08 - end.y)) / 12);
+  const travel = stand ? 0.38 : 0.34 + depth * 0.34;
+  const fall = stand ? 0 : Math.sqrt((2 * (edge.y + height + 0.08 - end.y)) / 12);
   const land = approach + pull + travel + fall;
   const top = edge.y + height;
   const duration = land + 0.37;
@@ -83,6 +93,14 @@ export function planCrossing(rig, crossing) {
     }
     const plant = progress(u, 0, 0.24);
     const release = progress(t, approach + pull, approach + pull + travel + 0.12);
+    if (stand) {
+      const settle = progress(t, approach + pull, land);
+      return [
+        layer('idle', 0, 1 - plant),
+        layer('obstacle_climb', clipTime(ss(u)), plant * (1 - settle)),
+        layer('crouch_idle', 0, settle),
+      ].filter(l => l.weight > 0);
+    }
     const tuck = progress(t, land - 0.16, land);
     return [
       layer('idle', 0, 1 - plant),
@@ -100,6 +118,11 @@ export function planCrossing(rig, crossing) {
     const u = (t - approach) / pull;
     const over = progress(t, approach + pull * 0.91, land - fall * 0.7);
     const reach = progress(u, 0.38, 1);
+    if (stand) {
+      const pos = edge.clone().addScaledVector(direction, -0.48 + 0.59 * reach);
+      pos.y = start.y + (height + 0.08) * progress(u, 0.12, 1);
+      return { pos: pos.lerp(end, over), yaw };
+    }
     const along = -0.48 + 0.59 * reach + (depth + 0.42) * over;
     const pos = edge.clone().addScaledVector(direction, along);
     const falling = THREE.MathUtils.clamp((t - land + fall) / fall, 0, 1);
