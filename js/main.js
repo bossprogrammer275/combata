@@ -231,12 +231,11 @@ class Game {
     await this.setupPostProcessing();
     this.renderer.setAnimationLoop(() => this.tick());
     setLoad(1, 'READY');
-    setTimeout(() => {
-      const ls = document.getElementById('load-screen');
-      if (ls) ls.classList.add('hidden');
-      this.playIntro();
-      if (location.search.includes('autostart')) this.skipIntro = true;
-    }, 250);
+    const loadScreen = document.getElementById('load-screen');
+    if (loadScreen) loadScreen.classList.add('hidden');
+    // Open the menu immediately. The intro cinematic was a separate,
+    // expensive 13-second sequence and is not required for world startup.
+    this.openMenu();
   }
 
   openMenu({ skipAutoStart = false } = {}) {
@@ -247,7 +246,7 @@ class Game {
     this.refreshMenu();
     document.getElementById('coins-menu').textContent = this.profile.coins;
     this.audio.init();
-    this.audio.startMusic(false);
+    this.audio.stopMusic();
     if (!skipAutoStart && location.search.includes('autostart')) this.startFreeRoam();
   }
 
@@ -280,7 +279,6 @@ class Game {
     document.getElementById('damage-vignette').style.opacity = '0';
     document.exitPointerLock();
     this.openMenu({ skipAutoStart: true });
-    this.audio?.startMusic(false);
     return true;
   }
 
@@ -670,9 +668,26 @@ class Game {
     this.enemyMgr.clearAll();
     if (this.civilians) this.civilians.resetPopulation();
     this.weapons.equip(0, true);
-    const d0 = this.weapons.defs[0], d1 = this.weapons.defs[1], d2 = this.weapons.defs[2];
-    for (const d of [d0, d1, d2]) if (d.state) { d.state.mag = d.mag; d.state.reserve = 240; }
-    this.weapons.hud.setWeapon(this.weapons.def, this.weapons.state);
+    // Reset only weapons that are actually registered. The current weapon
+    // catalogue can contain fewer than three entries.
+    for (const weapon of this.weapons.defs || []) {
+      if (!weapon) continue;
+      if (!weapon.state) {
+        weapon.state = {
+          mag: weapon.mag ?? 0,
+          reserve: weapon.reserve ?? 0,
+          reloading: false,
+          reloadT: 0,
+          lastShot: 0,
+          semiLatch: false,
+        };
+      }
+      weapon.state.mag = weapon.mag ?? weapon.state.mag;
+      weapon.state.reserve = 240;
+    }
+    if (this.weapons.def && this.weapons.state) {
+      this.weapons.hud.setWeapon(this.weapons.def, this.weapons.state);
+    }
     const s = this.world.startPoint;
     const supportY = this.world.groundHeightAt
       ? this.world.groundHeightAt(s.x, s.z)
