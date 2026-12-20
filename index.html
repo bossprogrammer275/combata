@@ -398,6 +398,13 @@
   #device-prompt.hidden{display:none}
   #transit-prompt{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#88ffaa;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
   #transit-prompt.hidden{display:none}
+  #seat-picker{position:fixed;right:3vw;bottom:21%;pointer-events:none;z-index:10;background:#0e1216ed;padding:13px 14px;border-left:3px solid #deab41;border-radius:4px;color:#d8dcdf;font-size:12px;letter-spacing:1px}
+  #seat-picker strong{font-size:11px;letter-spacing:2px;color:#ffcf6a}
+  #seat-picker div{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin:9px 0}
+  #seat-picker span{text-transform:uppercase;background:#ffffff0c;padding:7px 9px;font-size:10px}
+  #seat-picker b{margin-right:8px;border-right:1px solid #777;padding-right:7px}
+  #seat-picker .current{background:#ffcf6a;color:#101318;font-weight:bold}
+  #seat-picker small{color:#c1c7cb;letter-spacing:1px;font-size:9px}
   #vehicle-prompt{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#ffcf6a;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
   #loot-prompt{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#ffd24a;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
   #loot-prompt.hidden{display:none}
@@ -423,16 +430,43 @@
   .vehicle-spawn-close{width:34px;height:34px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--dim);font-family:inherit;font-size:24px;line-height:1;cursor:pointer}
   .vehicle-spawn-close:hover{color:#fff;border-color:var(--accent)}
   .vehicle-spawn-sub{margin:8px 0 18px;color:var(--dim);font-size:11px;letter-spacing:1.5px}
-  .vehicle-spawn-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .vehicle-spawn-card{min-width:0;min-height:138px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:15px;border:1px solid rgba(201,162,39,.24);border-radius:5px;background:rgba(255,255,255,.035);color:var(--ink);font-family:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
-  .vehicle-spawn-card:hover,.vehicle-spawn-card:focus-visible{outline:none;border-color:var(--accent);background:rgba(201,162,39,.10);transform:translateY(-2px)}
-  .vehicle-spawn-number{font-size:10px;letter-spacing:2px;color:var(--accent)}
-  .vehicle-spawn-name{font-size:18px;line-height:1.15;letter-spacing:1.5px}
-  .vehicle-spawn-meta{font-size:10px;letter-spacing:1px;color:var(--dim)}
-  .vehicle-spawn-action{margin-top:auto;font-size:10px;letter-spacing:2px;color:var(--accent)}
-  .vehicle-spawn-footer{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding-top:12px;border-top:1px solid rgba(201,162,39,.16);font-size:10px;letter-spacing:1.5px;color:var(--dim)}
-  @media(max-width:620px){.vehicle-spawn-shell{padding:16px}.vehicle-spawn-list{grid-template-columns:1fr}.vehicle-spawn-card{min-height:104px}.vehicle-spawn-title{font-size:22px}}
+  .vehicle-spawn-shell{width:min(910px,100%);color:var(--ink);background:#101418}
+  .vehicle-spawn-list{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .vehicle-spawn-shell button{cursor:pointer;font:inherit;color:inherit}
+  .vehicle-spawn-card,.workshop-actions button,.person-tabs button{padding:11px;border:1px solid #394149;border-radius:4px;background:#191f25;font-size:11px!important;letter-spacing:1px}
+  .vehicle-spawn-card{display:flex;gap:9px;text-align:left}
+  .vehicle-spawn-number{color:var(--accent)}
+  .vehicle-spawn-shell button:hover,.vehicle-spawn-shell button[aria-pressed=true]{background:#382f1f;border-color:var(--accent);color:#ffda81}
+  .person-tabs,.workshop-actions,.workshop-bottom{display:flex;gap:8px;align-items:center}
+  .person-tabs{margin:15px 0 9px}
+  .person-tabs button{padding:7px 19px}
+  .workshop-body{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(215px,1fr);gap:20px;margin:15px 0}
+  #workshop-preview{display:block;width:100%;background:#272d31;border-radius:4px}
+  #workshop-turn{width:100%;margin-top:12px}
+  .vehicle-spawn-shell input{accent-color:var(--accent);cursor:pointer}
+  #workshop-controls label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:39px;font-size:13px;color:#d7dbe0;border-bottom:1px solid #272e36}
+  #workshop-controls select,#workshop-controls input[type=color]{background:#1a2026;border:1px solid #3b454d;padding:3px 5px;color:white;border-radius:3px}
+  #workshop-controls input[type=color]{width:62px;height:26px}
+  #workshop-controls input[type=checkbox]{width:17px;height:17px}
+  #workshop-controls .person-tabs{margin:0 0 6px;gap:5px}
+  #workshop-controls .person-tabs button{padding:8px;flex:1}
+  #workshop-controls .person-tabs button:last-child{color:#ffcf6a}
+  .paint-chips{display:flex;gap:7px;margin:12px 0 20px}
+  .paint-chips button{flex:1;aspect-ratio:1;border-radius:50%;border:1px solid #ffffff45;max-width:35px}
+  .workshop-bottom{justify-content:space-between;color:#aeb7bd;font-size:12px}
+  #workshop-spawn{background:var(--accent);color:#111;font-weight:700}
+  @media(max-width:700px){.vehicle-spawn-list{grid-template-columns:1fr 1fr}.workshop-body{grid-template-columns:1fr;gap:6px}.vehicle-spawn-shell{padding:12px}.workshop-bottom{flex-wrap:wrap}.vehicle-spawn-title{font-size:20px}}
 
+  @media(max-height:740px) and (min-width:701px){
+    .vehicle-spawn-shell{max-height:96vh;padding:12px 17px}
+    .vehicle-spawn-title{font-size:20px}
+    .person-tabs{margin:6px 0}
+    .workshop-body{margin:9px 0;grid-template-columns:minmax(0,1.45fr) minmax(295px,1fr)}
+    .workshop-body>div:first-child{max-width:calc(115vh - 240px);margin:auto;width:100%}
+    #workshop-controls label{min-height:30px}
+    #workshop-controls .paint-chips{margin:7px 0}
+    .paint-chips button{max-width:26px}
+  }
   /* Phone controller pairing panel */
   #sec-controller .panel{max-width:600px}
   .phone-link-card{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
@@ -513,6 +547,7 @@
     <div class="ds">SCROLL to zoom · MOVE MOUSE to aim · CLICK to LAUNCH · [E] close</div>
   </div>
 </div>
+<aside id="seat-picker" hidden aria-live="polite"></aside>
 <div id="vehicle-prompt" class="hidden">PRESS [E] TO DRIVE</div>
 <div id="climb-prompt" class="hidden">PRESS [F] TO CLIMB</div>
 <div id="portal-prompt" class="hidden">PRESS [F] TO ENTER</div>
@@ -530,14 +565,21 @@
   <section class="vehicle-spawn-shell" role="dialog" aria-modal="true" aria-labelledby="vehicle-spawn-title">
     <div class="vehicle-spawn-head">
       <div>
-        <div class="vehicle-spawn-kicker">OPEN WORLD / FREE ROAM GARAGE</div>
-        <div class="vehicle-spawn-title" id="vehicle-spawn-title">SELECT A VEHICLE</div>
+        <div class="vehicle-spawn-kicker">FREE ROAM / WORKSHOP</div>
+        <div class="vehicle-spawn-title" id="vehicle-spawn-title">GARAGE &amp; WARDROBE</div>
       </div>
       <button class="vehicle-spawn-close" id="vehicle-spawn-close" type="button" aria-label="Close vehicle selector">×</button>
     </div>
-    <div class="vehicle-spawn-sub">CHOOSE A RIDE TO SPAWN NEAR YOUR POSITION</div>
+    <div class="person-tabs"><button id="edit-player" data-person="player">PLAYER</button><button id="edit-npc" data-person="npc">NPCs</button></div>
     <div class="vehicle-spawn-list" id="vehicle-spawn-list"></div>
-    <div class="vehicle-spawn-footer"><span>CLICK A VEHICLE TO SPAWN</span><span>[K] / [ESC] CLOSE</span></div>
+    <div class="workshop-body">
+      <div><canvas id="workshop-preview" width="800" height="500"></canvas>
+      <input type="range" id="workshop-turn" min="-180" max="180" aria-label="Rotate preview"></div>
+      <div id="workshop-controls"></div>
+    </div>
+    <div class="workshop-bottom"><span role="status" id="workshop-status"></span>
+      <div class="workshop-actions"><button id="workshop-reset">RESET</button><button id="workshop-apply">SAVE</button><button id="workshop-spawn">SAVE &amp; SPAWN</button></div>
+    </div>
   </section>
 </div>
 
@@ -655,7 +697,7 @@
     <div class="controls-mini">
       <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>LMB</b> fire</span>
       <span><b>RMB</b> aim</span><span><b>R</b> reload</span><span><b>SPACE</b> jump</span><span><b>C</b> crouch</span>
-      <span><b>1-3</b> weapons</span><span><b>V</b> 3rd/1st person</span><span><b>K</b> vehicle garage</span><span><b>M</b> Cybertruck mode</span><span><b>F</b> climb</span><span><b>[ ]</b> recolor</span>
+      <span><b>Q</b> sling rifle</span><span><b>P / H</b> punch / guard</span><span><b>J</b> practice opponent</span><span><b>V</b> 3rd/1st person</span><span><b>K</b> garage &amp; wardrobe</span><span><b>M</b> Cybertruck mode</span><span><b>F</b> climb</span><span><b>[ ]</b> recolor</span>
     </div>
   </div>
 </div>
@@ -720,16 +762,17 @@
           <div class="control-row"><span>Fire</span><kbd>LMB</kbd></div>
           <div class="control-row"><span>Aim</span><kbd>RMB</kbd></div>
           <div class="control-row"><span>Reload</span><kbd>R</kbd></div>
-          <div class="control-row"><span>Weapon select</span><kbd>1 · 2 · 3</kbd></div>
-          <div class="control-row"><span>Swap weapon</span><kbd>Q</kbd></div>
-          <div class="control-row"><span>Throw grenade</span><kbd>X</kbd></div>
+          <div class="control-row"><span>Draw / sling rifle</span><kbd>Q</kbd></div>
+          <div class="control-row"><span>Punch / hold guard</span><kbd>P / H</kbd></div>
+          <div class="control-row"><span>Practice opponent</span><kbd>J</kbd></div>
           <div class="control-row"><span>Change view</span><kbd>V</kbd></div>
         </div>
         <div class="control-group">
           <div class="pause-section-title">DRIVING & WORLD</div>
           <div class="control-row"><span>Drive / steer</span><kbd>W A S D</kbd></div>
+          <div class="control-row"><span>Choose nearby seat</span><kbd>1–7 / SCROLL</kbd></div>
           <div class="control-row"><span>Enter / exit vehicle</span><kbd>E</kbd></div>
-          <div class="control-row"><span>Vehicle garage</span><kbd>K</kbd></div>
+          <div class="control-row"><span>Garage &amp; wardrobe</span><kbd>K</kbd></div>
           <div class="control-row"><span>Fast travel</span><kbd>U</kbd></div>
           <div class="control-row"><span>Full map</span><kbd>CTRL + M</kbd></div>
           <div class="control-row"><span>Overview camera</span><kbd>O</kbd></div>

@@ -1,3 +1,5 @@
+import { paintCar, preferences } from "./appearance.js";
+import { batchWheelParts, fitCabin, sampleCabin, releasePanel } from "./vehicle-rig.js";
 // VehicleSystem — GTA-style arcade driving with real physics feel + speedometer.
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
@@ -90,9 +92,9 @@ function buildEstimatedVehicleSeatLayout(kind, bounds) {
   } else if (kind === 'escalade') {
     add('middle-left', 'middle-passenger', 'Estimated middle-left passenger seat', driverX, middleZ, 'middle');
     add('middle-right', 'middle-passenger', 'Estimated middle-right passenger seat', passengerX, middleZ, 'middle');
-    add('third-left', 'rear-passenger', 'Estimated third-row left passenger seat', driverX, rearZ, 'rear');
-    add('third-center', 'rear-passenger', 'Estimated third-row centre passenger seat', 0, rearZ, 'rear');
-    add('third-right', 'rear-passenger', 'Estimated third-row right passenger seat', passengerX, rearZ, 'rear');
+    add('third-left', 'rear-passenger', 'Estimated third-row left passenger seat', driverX, rearZ, 'third');
+    add('third-center', 'rear-passenger', 'Estimated third-row centre passenger seat', 0, rearZ, 'third');
+    add('third-right', 'rear-passenger', 'Estimated third-row right passenger seat', passengerX, rearZ, 'third');
   }
   return definitions.map(def => {
     const occupant = new THREE.Vector3(def.x, seatY, def.z);
@@ -1610,12 +1612,16 @@ async function _loadCarModelUncached(kind = 'lambo') {
 
     // Rig wheels AFTER collision was captured (wheel meshes excluded above).
     const rigs = rigWheels(scene, cls.wheelInfos, toLocal);
+    batchWheelParts(scene);
     const nose = def.nose || -1;
     for (const r of rigs) {
+      r.meshes = r.spinner.children.filter(mesh=>mesh.isMesh);
       r.front = (r.center.z * nose) > 0;
       r.pivot.userData.wheelPivot.front = r.front;
     }
-    scene.userData.wheels = rigs;
+    // Rig references contain meshes and textures. Object3D.clone JSON
+    // serializes enumerable userData, including PNGs for every wheel!
+    Object.defineProperty(scene.userData, 'wheels', { value: rigs });
     scene.userData.hasSteeringWheelRig = !!steeringWheelRig;
 
     const fin = new THREE.Box3().setFromObject(scene);
@@ -1839,28 +1845,10 @@ export class VehicleSystem {
       .sort((a, b) =>
         Math.hypot(a.x - start.x, a.z - start.z)
         - Math.hypot(b.x - start.x, b.z - start.z));
-    const chosen = [];
-    const usedKinds = new Set();
-    for (const vehicle of authored) {
-      if (usedKinds.has(vehicle.kind)) continue;
-      chosen.push(vehicle);
-      usedKinds.add(vehicle.kind);
-      if (chosen.length >= Object.keys(CAR_MODELS).length) break;
-    }
+    const chosen = authored;
 
-    const fallbackSlots = [
-      { x: start.x - 10, z: start.z + 12, ry: start.yaw || 0 },
-      { x: start.x + 3, z: start.z + 12, ry: start.yaw || 0 },
-      { x: start.x + 16, z: start.z + 12, ry: start.yaw || 0 },
-      { x: start.x - 13, z: start.z, ry: start.yaw || 0 },
-    ];
-    for (const kind of Object.keys(CAR_MODELS)) {
-      if (usedKinds.has(kind) || chosen.length >= Object.keys(CAR_MODELS).length) continue;
-      const slot = fallbackSlots[chosen.length] || fallbackSlots[fallbackSlots.length - 1];
-      chosen.push({ ...slot, kind, elevation: 0 });
-      usedKinds.add(kind);
-    }
-
+    // Only authored cars belong on the boot path. The garage loads other
+    // models on demand through the shared in-flight promise cache.
     const parkedLoads = chosen.map(vehicle => this.spawn({
       ...vehicle,
       elevation: Number.isFinite(vehicle.elevation) ? vehicle.elevation : 0,
@@ -1911,8 +1899,7 @@ export class VehicleSystem {
       }
       for (const wheel of vehicle.wheels || []) {
         const spin = vehicle.wheelTravel / Math.max(0.18, wheel.radius || 0.42);
-        if (wheel.axle === 'z') wheel.spinner.rotation.z = spin;
-        else wheel.spinner.rotation.x = spin;
+        wheel.spinner.quaternion.setFromAxisAngle(wheel.spinAxis, -spin);
       }
     }
   }
@@ -2065,7 +2052,7 @@ export class VehicleSystem {
     if (!this.physics || !this.physics.world) return;
     for (const vehicle of this.vehicles) {
       if (!vehicle.physicsDynamic || !vehicle.rapierBody) continue;
-      const active = vehicle === this.driver;
+      const active = vehicle === this.driver && !this._enterState && (!vehicle.activeSeat || vehicle.activeSeat.role==='driver');
       const drive = active ? (vehicle._pendingDriveInput || {}) : {};
       const motion = this.physics.applyVehicleControls(vehicle.rapierBody, {
         throttle: active ? (drive.throttle || 0) : 0,
@@ -2246,6 +2233,9 @@ export class VehicleSystem {
         wheels.push({
           pivot: o,
           spinner,
+          // Express the physical axle in the source model frame, including
+          // any axis correction between the GLB and the vehicle root.
+          spinAxis: new THREE.Vector3(1,0,0).transformDirection(pivotRootMatrix.clone().invert()),
           axle: o.userData.wheelPivot.axle || 'x',
           front: !!o.userData.wheelPivot.front,
           center,
@@ -2402,6 +2392,9 @@ export class VehicleSystem {
       root.position.set(def.x, def.elevation || 0, def.z);
       root.updateMatrixWorld(true);
       this.scene.add(root);
+      fitCabin(v,clone);
+      paintCar(clone,kind,preferences(kind));
+      v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[kind]);
       this.vehicles.push(v);
       if (this.physicsDebugEnabled) this._ensurePhysicsDebugVehicle(v);
       this._addParkedCollider(v);
@@ -2441,44 +2434,43 @@ export class VehicleSystem {
     if (!veh || !player || this.driver || this._enterState || Math.abs(Number(veh.speed) || 0) > 1.25) return false;
     const seats = veh.interactionAnchors?.seats || [];
     if (!seats.length) return false;
+    if (requestedSeatId==='driver') requestedSeatId=veh.interactionAnchors.driverSeat?.id;
     if (requestedSeatId && !seats.some(seat => seat.id === requestedSeatId)) return false;
     veh.root.updateWorldMatrix(true, false);
     const localPlayer = veh.root.worldToLocal(player.pos.clone());
-    let selected = null;
-    for (const seat of seats) {
-      if (requestedSeatId && seat.id !== requestedSeatId) continue;
-      if (seat.reserved || !seat.anchors?.occupant) continue;
-      for (const side of [1, -1]) {
-        const entryLocal = new THREE.Vector3(
-          seat.anchors.occupant.x + side * ((veh.half?.x || 1.0) + 0.42),
-          Math.max(0.02, seat.anchors.entry?.y ?? 0.03),
-          seat.anchors.occupant.z,
-        );
-        const exitLocal = new THREE.Vector3(
-          seat.anchors.occupant.x + side * ((veh.half?.x || 1.0) + 0.82),
-          Math.max(0.02, seat.anchors.exit?.y ?? 0.03),
-          seat.anchors.occupant.z,
-        );
-        const distance = Math.hypot(entryLocal.x - localPlayer.x, entryLocal.z - localPlayer.z);
-        if (!selected || distance < selected.distance) selected = { seat, entryLocal, exitLocal, distance };
-      }
+    const seat = requestedSeatId ? seats.find(s=>s.id===requestedSeatId) : veh.interactionAnchors.driverSeat;
+    if (!seat || seat.reserved || !seat.anchors?.occupant || player.climbing || player.reloadLocked) return false;
+    if (this.surfaceDistance(veh,player.pos.x,player.pos.z)>4.9) return false;
+    const anchors={...seat.anchors};
+    if(seat.id?.endsWith('center')){
+      const side=localPlayer.x<0?-1:1;
+      anchors.entry=anchors.entry.clone().setX(side*Math.abs(anchors.entry.x));
+      anchors.exit=anchors.exit.clone().setX(side*Math.abs(anchors.exit.x));
     }
-    if (!selected || selected.distance > 4.8) return false;
-    const seat = selected.seat;
-    veh.activeSeat = { ...seat, reserved: true, anchors: { ...seat.anchors, entry: selected.entryLocal, exit: selected.exitLocal } };
+    veh.activeSeat = { ...seat, anchors, reserved:true };
+    const waypoints=[];
+    const side=Math.sign(anchors.entry.x);
+    const hw=veh.half.x+.57, end=veh.half.z+.6;
+    if (side*localPlayer.x < hw-.12 && (side*localPlayer.x<0 || Math.abs(localPlayer.z)>veh.half.z)) {
+      const z=localPlayer.z>=0 ? end : -end;
+      if(Math.abs(localPlayer.z)<end && side*localPlayer.x<0)
+        waypoints.push(veh.root.localToWorld(new THREE.Vector3(-side*hw,0,z)));
+      waypoints.push(veh.root.localToWorld(new THREE.Vector3(side*hw,0,z)));
+    }
     const entry = this._vehicleAnchorWorld(veh, 'entry');
     const occupant = this._vehicleAnchorWorld(veh, 'occupant');
     if (!entry || !occupant) { veh.activeSeat = null; return false; }
     const sampled = this.world?.groundHeightAt?.(entry.x, entry.z, player.pos.y + 1.4);
     if (Number.isFinite(sampled) && Math.abs(sampled - entry.y) < 1.2) entry.y = sampled;
+    player.char?.setFirstPerson(false);
     this._removeParkedCollider(veh);
     veh.def.occupied = true;
     player.vel?.set?.(0, 0, 0);
     player.actionAnimation = null;
     this._enterState = {
       mode: 'enter', phase: 'approach', veh, seat,
-      t: 0, start: player.pos.clone(), approach: entry.clone(), occupant: occupant.clone(),
-      duration: player.char?.getActionDuration?.('enter_vehicle') || 5.467,
+      t: 0, start: player.pos.clone(), approach: waypoints.shift() || entry, waypoints, entry,
+      duration: 2.65,
       stalled: 0,
     };
     return true;
@@ -2487,6 +2479,8 @@ export class VehicleSystem {
   _finishEnter(veh, player) {
     this._enterState = null;
     this.driver = veh;
+    this.setPlayerRef(player);
+    veh._pendingDriveInput=veh._lastDriveInput=null;
     this.interiorView = false;
     this._setInteriorLights(false);
     veh.def.occupied = true;
@@ -2496,13 +2490,9 @@ export class VehicleSystem {
     if (facing) player.yaw = Math.atan2(-facing.x, -facing.z);
     player.vel?.set?.(0, 0, 0);
     player.actionAnimation = veh.activeSeat?.role === 'driver' ? 'vehicle_driver_idle' : 'sit_idle';
-    player.char?.setState?.(player.getState(), 0);
-    player.char?.root?.updateMatrixWorld?.(true);
-    if (player.char?.root) {
-      this.scene.attach(player.char.root);
-      veh.root.attach(player.char.root);
-      player.char.root.visible = !player.firstPerson;
-    }
+    veh.root.attach(player.char.root);
+    sampleCabin(veh,player,null,1);
+    veh.sampledSteering=veh.steeringWheel?.angle || 0;
     if (this.physics) this.physics.setPlayerCollisionEnabled(false);
     this._lookYaw = 0;
     this._lookPitch = 0.2;
@@ -2579,14 +2569,20 @@ export class VehicleSystem {
       const safe = resolveSafeExit(position);
       if (safe) return safe;
     }
-    // Do not leave the player embedded in the chassis if every preferred exit
-    // side is blocked. The rear clearance is the least intrusive fallback.
-    return veh.pos.clone().addScaledVector(forward, -endGap).setY(
-      Number.isFinite(veh.pos.y) ? veh.pos.y : 0,
-    );
+    return null;
+  }
+
+  resetOccupant(player) {
+    const v = this._enterState?.veh || this.driver;
+    if (!v || !player) return;
+    releasePanel(this._enterState);
+    this.scene.attach(player.char.root);
+    this._finishExit(v,player,this._findExitPosition(v,player) || player.pos,v.yaw);
   }
 
   _cancelEnter(player, state) {
+    releasePanel(state);
+    player.char?.setFirstPerson(!!player.firstPerson);
     this._enterState = null;
     state.veh.def.occupied = false;
     state.veh.activeSeat = null;
@@ -2607,6 +2603,10 @@ export class VehicleSystem {
     const worldStart = player.char?.root
       ? player.char.root.getWorldPosition(new THREE.Vector3()) : player.pos.clone();
     const exitPos = this._findExitPosition(veh, player);
+    if (!exitPos) return false;
+    this._showDriverHead(true);
+    this.interiorView=false;
+    this._setInteriorLights(false);
     const exitForward = this._vehicleAnchorForwardWorld(veh, 'exit')
       || this._vehicleAnchorForwardWorld(veh, 'seatFacing');
     const yaw = exitForward
@@ -2623,17 +2623,22 @@ export class VehicleSystem {
     this._enterState = {
       mode: 'exit', phase: 'exit', veh, seat: veh.activeSeat,
       t: 0, start: worldStart, target: exitPos, yaw,
-      duration: player.char?.getActionDuration?.('exit_vehicle') || 5.8,
+      duration: 2.4,
     };
     return true;
   }
 
   _finishExit(veh, player, target, yaw) {
     this._enterState = null;
+    this._showDriverHead(true);
     this.driver = null;
     this.interiorView = false;
     veh.def.occupied = false;
     veh.activeSeat = null;
+    veh._pendingDriveInput=veh._lastDriveInput=null;
+    if(player.char.model)player.char.model.scale.x=Math.abs(player.char.model.scale.x);
+    this._setInteriorLights(false);
+    player.char.root.rotation.set(0,0,0);
     player.pos.copy(target);
     player.vel?.set?.(0, 0, 0);
     player.onGround = true;
@@ -2687,6 +2692,12 @@ export class VehicleSystem {
       player.char?.update?.(step);
       if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
       if (distance <= 0.09) {
+        if (state.approach!==state.entry) {
+          state.approach=state.waypoints.shift() || state.entry;
+          state.t=0;
+          return true;
+        }
+        state.fromRotation=player.char.root.quaternion.clone();
         state.phase = 'enter'; state.t = 0; state.start = player.pos.clone();
         player.actionAnimation = 'enter_vehicle';
         if (this.physics) this.physics.setPlayerCollisionEnabled(false);
@@ -2697,30 +2708,28 @@ export class VehicleSystem {
       return true;
     }
 
-    if (state.mode === 'enter' && state.phase === 'enter') {
-      const progress = THREE.MathUtils.clamp(state.t / Math.max(0.25, state.duration), 0, 1);
-      const eased = progress * progress * (3 - 2 * progress);
-      player.pos.lerpVectors(state.start, state.occupant, eased);
-      const facing = this._vehicleAnchorForwardWorld(state.veh, 'seatFacing');
-      if (facing) { player.yaw = Math.atan2(-facing.x, -facing.z); player.bodyYaw = player.yaw; }
-      player.char?.setState?.(player.getState(), step);
-      player.char?.update?.(step);
-      if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
-      if (progress >= 1) this._finishEnter(state.veh, player);
-      return true;
+    const progress=Math.min(1,state.t/state.duration);
+    sampleCabin(state.veh,player,state,progress,this.audio);
+    if (progress>=1) {
+      if (state.mode==='enter') this._finishEnter(state.veh,player);
+      else this._finishExit(state.veh,player,state.target,state.yaw);
     }
+    return true;
+  }
 
-    if (state.mode === 'exit' && state.phase === 'exit') {
-      const progress = THREE.MathUtils.clamp(state.t / Math.max(0.25, state.duration), 0, 1);
-      const eased = progress * progress * (3 - 2 * progress);
-      player.pos.lerpVectors(state.start, state.target, eased);
-      player.yaw = state.yaw; player.bodyYaw = state.yaw;
-      player.char?.setState?.(player.getState(), step);
-      player.char?.update?.(step);
-      if (progress >= 1) this._finishExit(state.veh, player, state.target, state.yaw);
-      return true;
+  updateDoorCamera(dt,player) {
+    const {veh,phase}=this._enterState;
+    const side=Math.sign(veh.activeSeat.anchors.entry.x);
+    const target=veh.root.localToWorld(new THREE.Vector3(side*4.1,1.55,-2.35));
+    const focus=veh.root.localToWorld(new THREE.Vector3(side*.62,.86,(veh.activeSeat.door||veh.fit).rear+.36));
+    if(phase==='approach'){
+      focus.lerp(player.pos.clone().add(new THREE.Vector3(0,.85,0)),.68);
+      const away=player.pos.clone().sub(veh.pos).setY(0).normalize();
+      target.copy(player.pos).addScaledVector(away,3.5);
+      target.y+=1.9;
     }
-    return false;
+    this.camera.position.lerp(target,1-Math.exp(-dt*6));
+    this.camera.lookAt(focus);
   }
 
   toggleDriveMode() {
@@ -2812,8 +2821,11 @@ export class VehicleSystem {
     const v = this.driver;
     if (!v) return;
     if (player?.char?.update) {
-      player.char.update(dt);
-      if (player.char.root?.parent === v.root) player.char.root.getWorldPosition(player.pos);
+      player.char.root.visible=true;
+    }
+    if(v.activeSeat?.role!=='driver' && v.activeSeat) {
+      v.seatedTime=(v.seatedTime||0)+dt;
+      sampleCabin(v,player,null,1);
     }
     // Passengers stay seated but receive no vehicle-driving controls.
     if (v.activeSeat && v.activeSeat.role !== 'driver') return;
@@ -3015,9 +3027,10 @@ export class VehicleSystem {
             );
           w.pivot.rotation.y += (targetSteer - w.pivot.rotation.y) * wheelSteerBlend;
         }
-        const spin = v.wheelTravel / Math.max(0.18, w.radius || 0.42);
-        if (w.axle === 'z') w.spinner.rotation.z = spin;
-        else w.spinner.rotation.x = spin;
+        const inner = Math.sin(steerAngle) * w.center.x / visualTune.wheelbase;
+        const travel = v.speed * dt * (1 + inner) / Math.max(.8, Math.cos(w.pivot.rotation.y));
+        w.spin = ((w.spin || 0) + travel / w.radius) % (2 * Math.PI);
+        w.spinner.quaternion.setFromAxisAngle(w.spinAxis, w.spin);
       }
     }
 
@@ -3027,6 +3040,10 @@ export class VehicleSystem {
       const target = steerInput * rig.maxAngleRad * rig.sign;
       rig.angle += (target - rig.angle) * response;
       rig.pivot.rotation[rig.axis] = rig.angle;
+      if (Math.abs(rig.angle-(v.sampledSteering||0))>.001) {
+        sampleCabin(v,player,null,1);
+        v.sampledSteering=rig.angle;
+      }
     }
 
     // Vehicle sound is updated centrally after Rapier completes the frame so
@@ -3041,9 +3058,23 @@ export class VehicleSystem {
     }
   }
 
+  _showDriverHead(visible) {
+    // Keep arms on screen without putting the camera inside the face or cap.
+    const head=this._lastPlayerRef?.char?.interactionRuntime?.rig?.bone('Head');
+    if(!head)return;
+    if(!visible) {
+      this._headScale ??= head.scale.clone();
+      head.scale.setScalar(.001);
+    } else if(this._headScale) {
+      head.scale.copy(this._headScale);
+      this._headScale=null;
+    }
+  }
+
   toggleInteriorView() {
     if (!this.driver) return false;
     this.interiorView = !this.interiorView;
+    this._showDriverHead(!this.interiorView);
     this._setInteriorLights(this.interiorView);
     this._camPos = null;
     this._camLook = null;
@@ -3125,9 +3156,15 @@ export class VehicleSystem {
       this._reverseCameraBlend || 0, v.speed || 0, dt,
     );
     if (this.interiorView) {
+      v.refreshDash?.();
       const cabin = v.interiorCamera || { height: 1.05, forward: 0.2, side: 0, lookAhead: 18, pitch: 0, fov: 82 };
       const rotation = v.root.quaternion;
-      const cameraLocal = new THREE.Vector3(cabin.side || 0, cabin.height || 1.05, cabin.forward || 0).applyQuaternion(rotation);
+      const side=v.activeSeat?.role==='driver' ? cabin.side : v.activeSeat?.anchors.occupant.x;
+      const passenger=v.activeSeat?.role!=='driver';
+      const seat=v.activeSeat?.anchors.occupant;
+      const eyeY=passenger ? seat.y+.57 : cabin.height;
+      const eyeZ=passenger ? seat.z+.18 : cabin.forward;
+      const cameraLocal = new THREE.Vector3(side || 0, eyeY, eyeZ).applyQuaternion(rotation);
       const lookAngles = getCockpitLookAngles(cabin, this._lookYaw, this._lookPitch);
       const lookDistance = Math.max(2, Number(cabin.lookAhead) || 18);
       const lookDirection = new THREE.Vector3(
@@ -3136,7 +3173,7 @@ export class VehicleSystem {
         Math.cos(lookAngles.yaw),
       ).normalize().multiplyScalar(lookDistance);
       const lookLocal = new THREE.Vector3(
-        cabin.side || 0, cabin.height || 1.05, cabin.forward || 0,
+        side || 0, eyeY, eyeZ,
       ).add(lookDirection).applyQuaternion(rotation);
       const cabinPosition = v.pos.clone().add(cameraLocal);
       const cabinLook = v.pos.clone().add(lookLocal);
@@ -3147,7 +3184,7 @@ export class VehicleSystem {
       this.camera.lookAt(this._camLook);
       const fov = cabin.fov || 82;
       if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 8); this.camera.updateProjectionMatrix(); }
-      player.pos.set(v.pos.x, 0.5, v.pos.z);
+      player.pos.copy(this._vehicleAnchorWorld(v,'occupant'));
       player.yaw = this._worldYaw(v);
       if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
       this._drawSpeedometer(curSpd * 3.6, v.kind, v._lastMotion);
@@ -3193,7 +3230,7 @@ export class VehicleSystem {
       this.camera.fov += (tfov - this.camera.fov) * Math.min(1, dt * 5);
       this.camera.updateProjectionMatrix();
     }
-    player.pos.set(v.pos.x, 0.5, v.pos.z);
+    player.pos.copy(this._vehicleAnchorWorld(v,'occupant'));
     player.yaw = this._worldYaw(v);
     if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
     this._drawSpeedometer(curSpd * 3.6, v.kind, v._lastMotion);

@@ -6,6 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "pack:animations": "node tools/pack-animations.mjs",
+    "test:fit": "node tools/verify-fit.mjs",
+    "test:gameplay": "node tools/verify-gameplay.mjs",
+    "test:vehicles": "node tools/verify-vehicles.mjs",
     "calibrate:assets": "node tools/capture-asset-calibration.mjs",
     "test:npc": "node tools/verify-npcs.mjs",
     "calibrate:asset": "node tools/asset-calibrator.mjs",

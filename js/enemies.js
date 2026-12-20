@@ -13,9 +13,12 @@ export class Enemy {
     this.name = NAMES[this.id % NAMES.length] + '-' + (100 + ((this.id * 37) % 900));
     this.scene = scene; this.world = world;
     
-    const WCLASSES = ['rifle', 'rifle', 'smg', 'pistol', 'dmr', 'lmg', 'shotgun', 'sniper'];
-    this.weaponType = WCLASSES[(Math.random() * WCLASSES.length) | 0];
-    this._effRange = this.weaponType === 'sniper' ? 65 : this.weaponType === 'dmr' ? 55 : this.weaponType === 'rifle' || this.weaponType === 'lmg' ? 42 : this.weaponType === 'smg' ? 30 : this.weaponType === 'shotgun' ? 15 : 25;
+    this.weaponType = 'rifle';
+    this._effRange = 42;
+    this.strike = null;
+    this.stagger = 0;
+    this.magazine = 30;
+    this.reloadTime = 0;
 
     const camoTints = [
       [0.25, 0.28, 0.22],
@@ -25,6 +28,7 @@ export class Enemy {
     const myCamo = camoTints[this.id % camoTints.length];
 
     this.char = new Character({
+      isBot: true, wardrobeId: this.id+1000,
       skin: [0.72, 0.58, 0.46],
       pants: [0.18, 0.20, 0.22],
       shirt: myCamo,
@@ -70,7 +74,7 @@ export class Enemy {
     this.burnT = 0;
     this.burnDps = 0;
     this.burnTick = 0;
-    this.lastDamagedT = -10;
+    this.lastDamagedT = Infinity;
     this.coverTarget = null;
     this.flankSign = Math.random() > .5 ? 1 : -1;
     this.repathTimer = 0;
@@ -136,6 +140,8 @@ export class Enemy {
     if (!this.alive) return false;
     this.hp -= amount;
     this.hitFlash = .12;
+    this.stagger = .31;
+    this.strike = null;
     this.aggro = true;
     this.lastDamagedT = 0;
     if (this.onDamaged) this.onDamaged(amount, head, this);
@@ -145,6 +151,7 @@ export class Enemy {
 
   die() {
     this.alive = false;
+    this.char.interactionRuntime?.weaponSystem?.stow();
     this.deathT = 0;
   }
 
@@ -163,15 +170,8 @@ export class Enemy {
   update(dt, player, effects, audio, onPlayerHit, allEnemies) {
     if (!this.alive) {
       this.deathT += dt;
-      const k = Math.min(this.deathT / .5, 1);
-      this.group.rotation.x = -k * Math.PI / 2 * .96;
-      this.group.position.y = this.pos.y + Math.sin(k * Math.PI) * .15 - Math.max(0, this.deathT - 2.2) * .4;
-      const fade = Math.max(0, 1 - Math.max(0, this.deathT - 2) / 1);
-      if (fade < 1) {
-        this.group.traverse(o => {
-          if (o.isMesh) { o.material.transparent = true; o.material.opacity = fade; }
-        });
-      }
+      this.char.setState({ ...this.pos, yaw: this.yaw, actionAnimation: 'knocked_down' }, dt);
+      this.char.update(dt);
       return this.deathT < 3;
     }
 
@@ -218,7 +218,7 @@ export class Enemy {
       hunt = null; huntDist = 1e9;
 
       const consider = (c, isPlayer) => {
-        if (!c || !c.alive) return;
+        if (!c || c.alive === false) return;
         if (c === this) return;
         if (isPlayer) {
           if (this.team >= 0 && this._playerTeam !== undefined && this._playerTeam === this.team) return;
@@ -316,6 +316,43 @@ export class Enemy {
       moveTarget = this.patrolTarget;
     }
 
+    const beforeMove = this.pos.clone();
+    const weapon = this.char.interactionRuntime?.weaponSystem;
+    this.stagger = Math.max(0, this.stagger - dt);
+    this.meleeCooldown = Math.max(0, (this.meleeCooldown || 0) - dt);
+    if (this.reloadTime > 0) {
+      this.reloadTime = Math.max(0, this.reloadTime - dt);
+      if (!this.reloadTime) { this.magazine = 30; this.char.setWeaponReloading(false); }
+    }
+    if (target?.alive === false) target = null;
+    const inReach = target && this.pos.distanceTo(target.pos) < 1.22;
+    if (inReach && !this.meleeCooldown && !this.stagger && !this.reloadTime) {
+      this.strike = { target, time: 0 };
+      this.meleeCooldown = 1.5;
+      weapon?.stow();
+    }
+    if (this.strike) {
+      const attack = this.strike;
+      attack.time += dt;
+      if (!attack.hit && attack.time >= .39) {
+        attack.hit = true;
+        if (target === attack.target && inReach && !this.world.losBlocked(myEye, shootTargetPos)) {
+          const guarded = target.actionAnimation === 'block' &&
+            Math.cos(target.bodyYaw - this.yaw) < -.35;
+          audio.impact();
+          if (target === player) onPlayerHit(guarded ? 2 : 14, this);
+          else this._onHitBot?.(this, target, 14);
+        }
+      }
+      if (attack.time >= 1) this.strike = null;
+    } else if (this.aggro && !this.stagger && weapon && !weapon.busy) {
+      weapon.equip();
+      if (weapon.armed && !this.magazine && !this.reloadTime) {
+        this.reloadTime = this.char.getActionDuration('reload_idle') || 3.3;
+        this.char.setWeaponReloading(true);
+      }
+    }
+    if (this.strike || this.stagger || this.reloadTime) moveTarget = null;
     // ===== MOVEMENT WITH IMPROVED BUILDING AVOIDANCE =====
     if (moveTarget) {
       const dir = moveTarget.clone().sub(this.pos).setY(0);
@@ -384,18 +421,8 @@ export class Enemy {
             // Repath
             if (this.state === 'patrol' || !this.aggro) this.patrolTarget = this.randomPatrolPoint();
             else if (this._lastTargetPos) this._lastTargetPos = this.pos.clone().addScaledVector(dir, 8);
-            // Hard nudge perpendicular to facing
-            const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(Math.random() < .5 ? 2 : -2);
-            this.tryMove(side.multiplyScalar(sp * dt * 3));
-            // If still stuck — ESCAPE: teleport to nearest clear spot
-              if (this.pos.distanceTo(before) < sp * dt * 0.01) {
-                const esc = this._escapeToClear(this.pos, 2);
-                if (esc) this.pos.copy(esc);
-                else {
-                  const fallback = new THREE.Vector3((Math.random() - .5) * 100, 0, (Math.random() - .5) * 100);
-                  if (!this.world.colliderAt(fallback.x, fallback.z, 0.5)) this.pos.copy(fallback);
-                }
-              }
+            this.stuckT = 0;
+            this.strafeDir *= -1;
           }
         } else {
           this.stuckT = 0;
@@ -405,7 +432,7 @@ export class Enemy {
 
     // ===== FACING =====
     let targetYaw = this.yaw;
-    if (this.state === 'combat' && shootTargetPos) {
+    if ((this.strike || this.state === 'combat') && shootTargetPos) {
       const toT = shootTargetPos.clone().sub(myEye);
       targetYaw = Math.atan2(-toT.x, -toT.z);
     } else if (moveTarget) {
@@ -418,19 +445,24 @@ export class Enemy {
     this.yaw += dy * Math.min(dt * 7, 1);
 
     // Character state
-    const isMoving = moveTarget && moveTarget.clone().sub(this.pos).setY(0).length() > 0.15;
-    const enemySpeed = isMoving ? (this.state === 'patrol' ? 0.55 : 1.0) : 0;
-    
+    const groundSpeed = this.pos.distanceTo(beforeMove) / Math.max(.001, dt);
+    const isMoving = groundSpeed > .15;
+    const enemySpeed = Math.min(1, groundSpeed / 5.32);
+    const floor = this.world.groundHeightAt?.(this.pos.x, this.pos.z, this.pos.y + .45);
+    if (Number.isFinite(floor)) this.pos.y += THREE.MathUtils.clamp(floor - this.pos.y, -6*dt, 3*dt);
     const cs = {
       x: this.pos.x, y: this.pos.y, z: this.pos.z,
-      yaw: this.yaw, pitch: 0,
+      yaw: this.yaw, groundSpeed,
+      pitch: shootTargetPos ? Math.atan2(shootTargetPos.y - myEye.y, Math.max(.5, dist)) : 0,
+      weaponEquipped: weapon?.armed ? 1 : 0,
+      actionAnimation: this.stagger ? 'hit_reaction' : this.strike ? 'punch' : this.reloadTime ? 'reload_idle' : null,
       crouch: this.crouching ? 1 : 0,
       aim: this.state === 'combat' ? 1 : 0,
       moveX: 0, moveZ: isMoving ? 1 : 0, sprint: 0, lean: 0,
       speed: enemySpeed, phase: this.walkPhase,
       weaponType: this.weaponType, airborne: 0, landDip: 0
     };
-    this.char.setState(cs);
+    this.char.setState(cs, dt);
     if (this.char.update) this.char.update(dt);
 
     if (this.hitFlash > 0) {
@@ -442,7 +474,8 @@ export class Enemy {
 
     // ===== SHOOTING =====
     this.shootTimer -= dt;
-    const canFire = (this.state === 'combat') && target && this.shootTimer <= 0;
+    const canFire = this.state === 'combat' && target && weapon?.armed && this.magazine > 0
+      && !cs.actionAnimation && Math.abs(dy) < .2 && this.shootTimer <= 0;
     if (canFire) {
       if (this.burstLeft <= 0) {
         this.burstLeft = 2 + (Math.random() * 4 | 0);
@@ -485,7 +518,10 @@ export class Enemy {
   }
 
   fireAt(targetPos, dist, effects, audio, onPlayerHit, botTarget) {
-    const muzzle = this.pos.clone().add(new THREE.Vector3(0, 1.35, 0));
+    const muzzle = this.char.interactionRuntime.weaponSystem.anchorWorld('muzzle');
+    this.char.fireWeapon();
+    this.magazine--;
+    effects.muzzleFlash(muzzle);
     const dir = targetPos.clone().sub(muzzle).normalize();
     const err = (1 - this.accuracy) * (0.06 + (dist || 30) * 0.004);
     dir.x += (Math.random() - .5) * err * 2;
@@ -613,17 +649,7 @@ export class EnemyManager {
   update(dt, player, onPlayerHit) {
     this._currentPlayer = player;
     this._aiFrame++;
-    if (this._aiSkip && this._aiFrame % (this._aiSkip + 1) !== 0) {
-      for (let i = this.enemies.length - 1; i >= 0; i--) {
-        const e = this.enemies[i];
-        if (!e) continue;
-        if (!e.alive) {
-          e.update(dt, player, this.fx, this.audio, onPlayerHit, this.enemies);
-          if (!e.alive && e.deathT >= 3) { this.scene.remove(e.group); if (e.barEl) e.barEl.remove(); this.enemies.splice(i, 1); }
-        }
-      }
-      return;
-    }
+    // Only perception scans are throttled. Animation and timers use real dt.
     this.intelT = (this.intelT ?? 6) - dt;
     const intel = this.intelT <= 0;
     if (intel) this.intelT = 4 + Math.random() * 2;
@@ -646,7 +672,7 @@ export class EnemyManager {
       e._onFire = this._onEnemyFire;
       const keep = e.update(dt, player, this.fx, this.audio, onPlayerHit, this.enemies);
       if (!keep) {
-        this.scene.remove(e.group);
+        e.char.dispose();
         if (e.barEl) e.barEl.remove();
         this.enemies.splice(i, 1);
         continue;
@@ -673,7 +699,7 @@ export class EnemyManager {
   }
 
   clearAll() {
-    for (const e of this.enemies) this.scene.remove(e.group);
+    for (const e of this.enemies) { e.char.dispose(); e.barEl?.remove(); }
     this.enemies.length = 0;
   }
 }

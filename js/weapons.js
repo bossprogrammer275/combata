@@ -1,5 +1,6 @@
 // Weapons: procedural viewmodels, firing, ADS, recoil, reload, tracers.
 import * as THREE from 'three';
+import { cloneGunModel } from '../data/models/npc/npc_core_001/npc-interaction/weapon.js';
 import { makeFlashSprite } from './textures.js';
 
 const V = () => new THREE.Vector3();
@@ -30,9 +31,9 @@ export class WeaponSystem {
   buildDefs() {
     return [{
       id: 'rifle', name: 'AK-47', mode: 'FULL AUTO', auto: true, type: 'hitscan',
-      rpm: 720, damage: 26, headMult: 2.4, mag: 30, reserve: 240, reloadTime: 1.05,
+      rpm: 720, damage: 26, headMult: 2.4, mag: 30, reserve: 240, reloadTime: 3.3,
       spreadHip: 0.028, spreadAds: 0.0035, kick: 0.016, range: 120, zoomFov: 48,
-      tracerEvery: 1, adsPos: new THREE.Vector3(0, -0.145, 0.1),
+      tracerEvery: 3, adsPos: new THREE.Vector3(0, -0.145, 0.1),
     }];
   }
 
@@ -48,10 +49,12 @@ export class WeaponSystem {
       const gun = new THREE.Group();
       gun.name = 'ak47_first_person_asset';
       gun.matrixAutoUpdate = false;
-      gun.add(sourceBody.clone(true));
+      gun.add(cloneGunModel(sourceBody));
       gun.userData.anchors = Object.fromEntries(
         Object.entries(sourceWeapon.userData.anchors || {}).map(([key, value]) => [key, value.clone()])
       );
+      const rear = gun.userData.anchors.rearSight;
+      this.def.adsPos.set(rear.x, -rear.y - .006, -.26 + rear.z);
       const mount = new THREE.Group();
       mount.name = 'ak47_first_person_mount';
       const pose = new THREE.Group();
@@ -86,7 +89,9 @@ export class WeaponSystem {
   }
 
   syncViewVisibility() {
-    const equipped = !!this._game?.player?.char?.weaponEquipped;
+    const player = this._game?.player;
+    const equipped = player?.char?.weaponEquipped && !player.actionAnimation && !player.climbing
+      && !this._game.vehicles?.driver && !this._game.vehicles?._enterState;
     if (this.mesh) this.mesh.visible = equipped;
     this.rig.visible = !!this._game?.player?.firstPerson && equipped;
   }
@@ -112,7 +117,8 @@ export class WeaponSystem {
 
   swap() {
     const character = this._game?.player?.char;
-    if (!character) return false;
+    if (!character || this.state.reloading || this._game.player.actionAnimation || this._game.player.climbing
+      || this._game.vehicles?._enterState || character.interactionRuntime?.weaponSystem?.busy) return false;
     this.audio.reload(1);
     return character.weaponEquipped ? character.holsterWeapon() : character.drawWeapon();
   }
@@ -120,6 +126,7 @@ export class WeaponSystem {
   startReload(game) {
     const d = this.def, s = this.state;
     const player = game?.player;
+    if (player?.actionAnimation || player?.char?.weaponState !== 'armed' || game.vehicles?._enterState || game.vehicles?.driver) return false;
     if (s.reloading || s.mag >= d.mag || s.reserve <= 0 || !player) return false;
     const horizontalSpeed = Math.hypot(player.vel?.x || 0, player.vel?.z || 0);
     const standingIdle = player.onGround && !player.crouched && !player.sprinting
@@ -129,10 +136,11 @@ export class WeaponSystem {
       this.hud.showReloadHint?.(true);
       return false;
     }
-    player.char?.drawWeapon?.();
     player.char?.setWeaponReloading?.(true);
     s.reloading = true;
-    s.reloadT = 3.3;
+    s.reloadT = player.char.getActionDuration('reload_idle') || d.reloadTime;
+    s.reloadDuration = s.reloadT;
+    s.inserted = false;
     this._reloadPlayer = player;
     player.setReloading?.(true);
     this.audio.reload(0);
@@ -142,6 +150,11 @@ export class WeaponSystem {
 
   update(dt, input, enemies, onKill, game) {
     this._game = game;
+    if (game.player.actionAnimation || game.player.climbing || game.vehicles?._enterState || game.vehicles?.driver) {
+      this.rig.visible = false;
+      this.adsT = this.recoil = this.recoilRot = game.player.fovKick = 0;
+      return;
+    }
     if (game?.player?.firstPerson && !this.mesh && !this.loadingWeapon) this.ready = this.loadImportedWeapon().catch(error => { console.warn('[Weapons] Imported AK viewmodel failed:', error); return null; });
     const d = this.def, s = this.state;
     if ((input.ads || input.fire) && !game?.player?.char?.weaponEquipped) game?.player?.char?.drawWeapon?.();
@@ -154,6 +167,10 @@ export class WeaponSystem {
     // reload
     if (s.reloading) {
       s.reloadT -= dt;
+      if (!s.inserted && s.reloadT <= s.reloadDuration * .43) {
+        s.inserted = true;
+        this.audio.reload(2);
+      }
       if (s.reloadT <= 0) {
         const need = d.mag - s.mag;
         const take = Math.min(need, s.reserve);
@@ -172,36 +189,30 @@ export class WeaponSystem {
     }
 
     // ADS
-    const wantAds = input.ads && !s.reloading && this.switching <= 0 && !game.player.sprinting;
+    const wantAds = game.player.char.weaponState === 'armed' && input.ads && !s.reloading && this.switching <= 0 && !game.player.sprinting;
     this.adsT += ((wantAds ? 1 : 0) - this.adsT) * Math.min(dt * 11, 1);
     game.player.fovKick = (d.zoomFov - game.player.fovBase) * this.adsT;
 
     // firing
     const canFire = game.player.char?.weaponState === 'armed' && !s.reloading && this.switching <= 0 && !game.player.sprinting;
     const interval = 60 / d.rpm;
+    // Simulation time prevents a paused frame from emitting a burst.
+    s.cooldown = Math.max(-dt, (s.cooldown || 0) - dt);
     const now = performance.now() / 1000;
-    if (input.throwGrenade) {
-      const gi = this.defs.findIndex(x => x.id === 'grenade');
-      if (gi >= 0) {
-        if (!this.defs[gi].state) this.equip(gi, true); // ensure grenade state exists (first use)
-        if (this.def.id !== 'grenade') this.equip(gi);
-        if (this.def.id === 'grenade') this.throwGrenade(game);
+    input.throwGrenade = false;
+    if (input.fire && canFire) {
+      if (s.mag > 0 && s.cooldown <= 0) {
+        this.fire(enemies, onKill, game);
+        s.cooldown += interval;
+        s.lastShot = now;
+      } else if (!s.mag && !s.semiLatch) {
+        this.audio.reload(1);
       }
-      input.throwGrenade = false;
+      s.semiLatch = true;
+    } else {
+      s.cooldown = Math.max(0, s.cooldown);
+      s.semiLatch = false;
     }
-
-    if (input.fire && canFire && now - s.lastShot >= interval) {
-      if (d.type === 'grenade') { /* grenades are thrown, not fired */ }
-      else if (d.type === 'flame') {
-        if (s.mag > 0) { this.flame(enemies, game); s.lastShot = now; }
-        else { this.audio.reload(0); this.hud.showReloadHint(true); }
-      }
-      else if (d.auto || !s.semiLatch) {
-        if (s.mag > 0) { this.fire(enemies, onKill, game); s.lastShot = now; s.semiLatch = true; }
-        else { this.audio.reload(0); s.semiLatch = true; this.hud.showReloadHint(true); }
-      }
-    }
-    if (!input.fire) s.semiLatch = false;
     if (s.mag > 0) this.hud.showReloadHint(false);
     else if (!s.reloading) this.hud.showReloadHint(true);
 
@@ -224,13 +235,16 @@ export class WeaponSystem {
     const bob2 = Math.abs(Math.cos(p.bobPhase)) * 0.006 * p.bobAmp * (1 - t * .9);
     pos.x += bob; pos.y += bob2;
     pos.z += this.recoil * 0.12;
-    pos.y += this.switching * -0.25;
+    const draw = p.char.interactionRuntime?.weaponSystem?.armedBlend ?? 0;
+    const lower = s.reloading ? Math.sin(Math.PI * s.reloadT / s.reloadDuration) : 1 - draw;
+    pos.y -= this.switching * .25 + lower * .18;
+    pos.x -= lower * .08;
     if (this.mesh) {
       this.mesh.position.copy(pos);
       this.mesh.rotation.set(
         this.recoil * 1.2 + this.swayRot.y + this.switching * -.8,
         this.swayRot.x,
-        this.swayRot.x * .5
+        this.swayRot.x * .5 + lower * .52
       );
     }
 
@@ -239,7 +253,7 @@ export class WeaponSystem {
 
     // muzzle flash decay
     if (this.flash && this.flash.visible) {
-      this.flash.material.opacity -= dt * 14;
+      this.flash.material.opacity -= dt * 22;
       if (this.flash.material.opacity <= 0) this.flash.visible = false;
     }
 
@@ -283,9 +297,9 @@ export class WeaponSystem {
     if (d.type === 'bouncer') {
       this.spawnRocket(muzzlePos, dir, d, game);
       this.audio.gunshot('rocket', 0);
-      if (this.flash) { this.flash.visible = true; this.flash.material.opacity = 1; this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(.9); }
+      if (this.flash) { this.flash.visible = true; this.flash.material.opacity = 1; this.flash.material.rotation = Math.random() * Math.PI; this.flash.scale.setScalar(.9); }
       this.fx.flashLight(muzzlePos, 0xffc060, 26, .06);
-      if (game.civilians) game.civilians.fleeFrom(this.camera.position, 45);
+      if (game.civilians) game.civilians.fleeFrom(game.player.pos, 45);
       game.stats.shotsFired++;
       return;
     }
@@ -301,20 +315,44 @@ export class WeaponSystem {
     }
     // Solid world geometry can occlude the shot, but the ground plane should NOT
     // cancel an enemy hit (aiming slightly down at a target on the ground).
-    const wHit = this.world.raycastSolids(origin, dir, hitDist);
+    let wHit = this.world.raycastSolids(origin, dir, hitDist);
     if (wHit && wHit.dist < hitDist) { hitDist = wHit.dist; hitEnemy = null; }
 
     const end = origin.clone().addScaledVector(dir, hitDist);
-    this.fx.tracer(muzzlePos, end);
+    // The camera can see past a corner while the barrel is behind cover.
+    const barrelRay = end.clone().sub(muzzlePos);
+    const distance = barrelRay.length();
+    const cover = this.world.raycastSolids(muzzlePos, barrelRay.normalize(), distance);
+    if (cover && cover.dist < distance - .01) {
+      hitEnemy = null;
+      wHit = cover;
+      end.copy(muzzlePos).addScaledVector(barrelRay, cover.dist);
+    }
+    // A long barrel can project through a thin wall before firing. Trace
+    // from the shoulder as well as the muzzle, including at point blank.
+    const shoulder=game.player.pos.clone();
+    shoulder.y+=game.player.crouched?.94:1.38;
+    const barrel=muzzlePos.clone().sub(shoulder);
+    const length=barrel.length();
+    const obstruction=this.world.raycastSolids(shoulder,barrel.normalize(),length);
+    if (obstruction && obstruction.dist<length) {
+      hitEnemy=null;
+      wHit=obstruction;
+      end.copy(shoulder).addScaledVector(barrel,obstruction.dist);
+      muzzlePos.copy(end).addScaledVector(barrel,-.03);
+    }
+    if ((d.mag - s.mag - 1) % d.tracerEvery === 0) this.fx.tracer(muzzlePos, end);
+    if (!game.player.firstPerson) this.fx.muzzleFlash(muzzlePos);
+    if (s.mag % 3 === 0) this.fx.smoke(muzzlePos, .045, .24, .24);
     this.audio.gunshot(d.id === 'dmr' ? 'sniper' : d.id);
-    if (game.civilians) game.civilians.fleeFrom(this.camera.position, 45);
+    if (game.civilians) game.civilians.fleeFrom(game.player.pos, 45);
 
     // muzzle flash
     if (this.flash) {
       this.flash.visible = true;
       this.flash.material.opacity = 1;
-      this.flash.rotation.z = Math.random() * Math.PI;
-      const fs = 0.5 + Math.random() * .3;
+      this.flash.material.rotation = Math.random() * Math.PI;
+      const fs = .085 + Math.random() * .055;
       this.flash.scale.setScalar(fs);
     }
     this.fx.flashLight(muzzlePos, 0xffc060, 26, .06);

@@ -2,9 +2,27 @@
 // No draw/holster clip exists in npc_core_001, so the transition is built from the clips that do exist (Idle <-> Rifle Aiming Idle crossfade)
 // plus IK: the right palm travels between the sling grip and the aim pose, the gun hands over from sling to hand, then the left palm closes on the foregrip.
 import * as THREE from 'three';
+import { createSling } from './sling.js';
 import { LOCO, smoothstep as ss } from './profile.js';
 
-const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+// Object3D.clone keeps a SkinnedMesh bound to the original bones. Each
+// camera or character needs independent bones, even when sharing geometry.
+export function cloneGunModel(source) {
+  const copy = source.clone(true);
+  const nodes = new Map();
+  function pair(a, b) {
+    nodes.set(a, b);
+    a.children.forEach((child, i) => pair(child, b.children[i]));
+  }
+  pair(source, copy);
+  for (const [original, mesh] of nodes) {
+    if (!mesh.isSkinnedMesh) continue;
+    const skeleton = original.skeleton.clone();
+    skeleton.bones = original.skeleton.bones.map(b => nodes.get(b));
+    mesh.bind(skeleton, original.bindMatrix);
+  }
+  return copy;
+}
 const lerpV = (a, b, t) => a.clone().lerp(b, t);
 
 /** Wrap a loaded gun GLB scene so that its local frame is the canonical gun frame (origin = grip palm point, +Z muzzle, +Y up, metres). */
@@ -13,8 +31,11 @@ export function buildGun(gltfScene, calib) {
   const [L, U, F] = [calib.model.leftDirModel, calib.model.upDirModel, calib.model.muzzleDirModel];
   const R = new THREE.Matrix4().set(L[0],L[1],L[2],0, U[0],U[1],U[2],0, F[0],F[1],F[2],0, 0,0,0,1);
   const s = calib.model.scale, grip = new THREE.Vector3(...calib.model.gripPointModelSpace);
+  // The calibrator projects vertices onto L/U/F BEFORE measuring the grip.
+  // Subtract in that frame, then scale. Re-rotating the grip offsets the
+  // rendered mesh even when both virtual palm anchors report zero error.
   gltfScene.matrixAutoUpdate = false;
-  gltfScene.matrix.copy(new THREE.Matrix4().makeScale(s, s, s).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-grip.x, -grip.y, -grip.z)));
+  gltfScene.matrix.copy(new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-grip.x, -grip.y, -grip.z)).multiply(R));
   gltfScene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   g.add(gltfScene); g.matrixAutoUpdate = false;
   g.userData.anchors = Object.fromEntries(Object.entries(calib.anchors).map(([k, v]) => [k, new THREE.Vector3(...v)]));
@@ -28,12 +49,15 @@ export class WeaponSystem {
   constructor(rig, gun, calib, timeline = {}) {
     this.rig = rig; this.gun = gun; this.calib = calib; this.anchors = gun.userData.anchors;
     this.T = { equip: 0.95, unequip: 1.0, ...timeline };
-    rig.root.add(gun);
+    this.strap = createSling();
+    rig.root.add(gun, this.strap);
     this.state = 'unarmed'; this.t = 0; this.armedBlend = 0; this.rightIK = 0; this.leftIK = 0; this.handBlend = 0; this.handTarget = null; this.lowReady = false;
     this.reloading = false; this.recoil = 0; this.onChange = null; this.stance = 'stand';
     this.hand = { p: new THREE.Vector3(...calib.handheld.posBoneFrameM), q: new THREE.Quaternion(...calib.handheld.quatBoneFrame), bone: calib.handheld.bone };
     this.sling = { p: new THREE.Vector3(...calib.sling.posBoneFrameM), q: new THREE.Quaternion(...calib.sling.quatBoneFrame), bone: calib.sling.bone };
-    this._placeGun(0, true);
+    this.aim = 1;
+    this.pitch = this.aimYaw = 0;
+    this._placeGun(this.slingPose());
   }
   get armed() { return this.state === 'armed'; }
   get busy() { return this.state === 'equipping' || this.state === 'unequipping'; }
@@ -43,14 +67,20 @@ export class WeaponSystem {
   equip()   { if (this.state === 'unarmed')  { this._set('equipping');   this.t = 0; return true; } return false; }
   unequip() { if (this.state === 'armed' && !this.reloading) { this._set('unequipping'); this.t = 0; return true; } return false; }
   toggle()  { return this.state === 'unarmed' ? this.equip() : this.unequip(); }
-  fire()    { if (this.state === 'armed') this.recoil = 1; }
+  stow() {
+    this._set('unarmed');
+    this.reloading = false;
+    this.t = this.recoil = 0;
+    this.tick(0);
+  }
+  fire() { if (this.armed && !this.reloading) this.recoil = Math.min(1.35, this.recoil + 1); }
   _set(s)   { this.state = s; if (this.onChange) this.onChange(s); }
 
   /** 1) advance the state machine; the controller then reads armedBlend / roles() to build the base pose layers */
   tick(dt) {
     if (this.state === 'equipping') { this.t += dt; if (this.t >= this.T.equip) { this.t = this.T.equip; this._set('armed'); } }
     else if (this.state === 'unequipping') { this.t += dt; if (this.t >= this.T.unequip) { this.t = this.T.unequip; this._set('unarmed'); } }
-    this.recoil = Math.max(0, this.recoil - dt / 0.14);
+    this.recoil *= Math.exp(-dt * 14);
     const t = this.t;
     if (this.state === 'unarmed') { this.armedBlend = 0; this.rightIK = 0; this.leftIK = 0; this.handBlend = 0; }
     else if (this.state === 'armed') { this.armedBlend = 1; this.rightIK = 0; this.leftIK = this.reloading ? 0 : 1; this.handBlend = 1; }
@@ -73,31 +103,79 @@ export class WeaponSystem {
 
   _mount(m) { const bp = this.rig.pos(m.bone, new THREE.Vector3()), bq = this.rig.quat(m.bone, new THREE.Quaternion());
     return { p: bp.add(m.p.clone().applyQuaternion(bq)), q: bq.multiply(m.q) }; }
-  slingPose() { return this._mount(this.sling); }
+  slingPose() {
+    const mount = this._mount(this.sling);
+    const back = new THREE.Vector3(0,0,-.012 - ((this.buildWidth || 1) - 1)*.18);
+    mount.p.add(back.applyQuaternion(this.rig.quat(this.sling.bone)));
+    return mount;
+  }
   handPose()  { return this._mount(this.hand); }
-  _placeGun(blend, force) {
-    const a = this.slingPose(), b = this.handPose();
-    const p = lerpV(a.p, b.p, blend), q = a.q.clone().slerp(b.q, blend);
-    if (this.recoil > 0 && blend > 0.99) { const k = this.recoil * this.recoil; p.addScaledVector(new THREE.Vector3(0, 0, -0.03 * k).applyQuaternion(q), 1); q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.035 * k)); }
+  _placeGun({ p, q }) {
     const W = new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1));
     this.rig.root.updateWorldMatrix(true, false);
-    this.gun.matrix.copy(new THREE.Matrix4().copy(this.rig.root.matrixWorld).invert().multiply(W)); this.gun.matrixWorldNeedsUpdate = true; this.gun.updateMatrixWorld(true);
-    this.gunWorld = W; return W;
+    this.gun.matrix.copy(this.rig.root.matrixWorld).invert().multiply(W);
+    this.gun.matrixWorldNeedsUpdate = true;
+    this.gun.updateMatrixWorld(true);
+    this.gunWorld = W;
+    this.strap.fit(this, this.rig.pos(this.sling.bone), this.rig.quat(this.sling.bone));
+    return W;
   }
-  /** 2) after the base pose has been sampled: drive the hands with IK and place the gun. */
+
+  // Rotate around the butt pad so the stock stays at the shoulder. A
+  // reload uses the wrist rotation from the authored take instead.
+  readyPose() {
+    const rig = this.rig;
+    const pose = this.handPose();
+    pose.p.copy(rig.palm('Right'));
+    if (this.reloading) return pose;
+    const aim = ss(this.aim);
+    const pitch = THREE.MathUtils.clamp(this.pitch, -1.1, 1.1) * aim;
+    const yaw = THREE.MathUtils.clamp(this.aimYaw, -0.8, 0.8) * aim;
+    const frame = rig.root.getWorldQuaternion(new THREE.Quaternion());
+    const level = frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), yaw));
+    const pivot = pose.p.clone().add(this.anchors.buttPad.clone().applyQuaternion(level));
+    const lift = pitch - (1 - aim) * 0.34 + this.recoil * 0.048;
+    pose.q.copy(level).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -lift));
+    pose.p.copy(pivot).sub(this.anchors.buttPad.clone().applyQuaternion(pose.q));
+    pose.p.add(new THREE.Vector3(0, 0, -0.023 * this.recoil).applyQuaternion(pose.q));
+    return pose;
+  }
+
   apply() {
-    const rig = this.rig; rig.update();
-    const sling = this.slingPose(), clipPalm = rig.palm('Right');
-    if (this.rightIK > 1e-4) {
-      let target;
-      if (this.state === 'equipping') target = lerpV(sling.p, clipPalm, this.handPath).add(new THREE.Vector3(0, 0.05 * Math.sin(Math.PI * this.handPath), 0));
-      else if (this.state === 'unequipping') { const toSling = lerpV(clipPalm, sling.p, this.handPath); target = this.t < 0.72 ? toSling.add(new THREE.Vector3(0, 0.05 * Math.sin(Math.PI * this.handPath), 0)) : lerpV(sling.p, clipPalm, this.returnPath); }
-      else target = clipPalm;
-      rig.ikPalm('Right', target, { weight: this.rightIK });
-    }
-    const W = this._placeGun(this.handBlend);
-    if (this.leftIK > 1e-4) { const fore = this.anchors.foregripPalm.clone().applyMatrix4(W); rig.ikPalm('Left', fore, { weight: this.leftIK }); }
+    const rig = this.rig;
     rig.update();
+    const sling = this.slingPose();
+    if (this.state === 'unarmed') return this._placeGun(sling);
+    const ready = this.readyPose();
+    const travel = this.busy ? (this.state === 'equipping' ? this.handPath : 1 - this.handPath) : 1;
+    const p = lerpV(sling.p, ready.p, travel);
+    const q = sling.q.clone().slerp(ready.q, travel);
+    // Sweep around the outside of the right elbow, in character space.
+    if (this.busy) {
+      const arc = new THREE.Vector3(-0.36, 0.105, 0).applyQuaternion(rig.root.quaternion);
+      p.addScaledVector(arc, Math.sin(Math.PI * travel));
+    }
+    const W = this._placeGun({ p, q });
+    const weight = this.busy ? Math.max(this.rightIK, this.handBlend) : 1;
+    if (weight > 0 && !this.reloading) {
+      // Preserve the grip orientation as the elbow bends.
+      const wristQ = q.clone().multiply(this.hand.q.clone().invert());
+      const delta = rig.palm('Right').sub(rig.pos('RightHand'))
+        .applyQuaternion(rig.quat('RightHand').invert()).applyQuaternion(wristQ);
+      rig.ik('RightHand', p.clone().sub(delta), { weight });
+      rig.setWorldQuaternion('RightHand', wristQ, weight);
+    }
+    if (this.leftIK > 0) {
+      const target = this.anchorWorld('foregripPalm');
+      const result = rig.ikPalm('Left', target, { weight: this.leftIK });
+      // At the limit of arm extension, move the support hand along the
+      // rail instead of stretching bones or leaving a gap under the rifle.
+      if (this.leftIK === 1 && result.palmError > .005) {
+        const along = new THREE.Vector3(0,0,1).applyQuaternion(q);
+        const slide = THREE.MathUtils.clamp(rig.palm('Left').sub(target).dot(along), -.065, .055);
+        rig.ikPalm('Left', target.addScaledVector(along, slide));
+      }
+    }
     return W;
   }
   /** world position of an anchor on the gun right now (muzzle, rearSight, ...) - for aiming, tracers, muzzle flash */

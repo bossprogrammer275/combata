@@ -5,3 +5,5 @@ tools/mixamo-mcp/browser_profile/
 tools/mixamo-mcp/page_dump.html
 tools/**/__pycache__/
 .asset-calibration-backups/
+/artifacts/fit/
+/artifacts/gameplay/

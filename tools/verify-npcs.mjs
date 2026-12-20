@@ -55,7 +55,7 @@ assert.ok(profiles.includes("civilian:") && profiles.includes("worker:") && prof
 assert.ok(instance.includes("export class NpcInstance") && instance.includes("setProfile(profileId)"));
 assert.ok(character.includes("./npc-system/core-assets.js"));
 assert.ok(character.includes("loadNpcCoreBase") && character.includes("walk_aim") && character.includes("reload_idle"));
-assert.ok(character.includes("this.weaponType !== 'rifle'"), "non-rifle actions must not borrow rifle arm poses");
+assert.equal(resolvePlayerAnimation({ weaponType: "pistol", aim: 1, groundSpeed: 0 }), "idle");
 assert.ok(civilians.includes("new NpcInstance(C.defaultProfile)"), "live civilian population must use npc_core_001");
 assert.ok(civilians.includes("_snapToAnchor") && civilians.includes("sit_idle"));
 assert.ok(!civilians.includes('.ch.play("talk"') && !civilians.includes('.ch.play("phone"'));
@@ -65,12 +65,11 @@ assert.ok(player.includes("setReloading(enabled)") && player.includes("reloadLoc
 assert.ok(player.includes("jumpFromIdle"));
 assert.ok(player.includes("this.vel.y = 5.2"), "the jump trajectory must be character-controller physics, not camera-only");
 assert.ok(!player.includes("this.jumpCameraVelocity -= 14"), "remove the camera-only jump arc");
-assert.ok(character.includes("if (state.weaponType && state.weaponType !== this.weaponType)"),
-  "the character-held weapon mesh and pose must follow the selected weapon");
+assert.equal(resolvePlayerAnimation({weaponType:"rifle", weaponEquipped:1}), "rifle_aim_idle");
 assert.ok(civilians.includes('this.ch.play("knocked_down"') && !civilians.includes('this.ch.play("death_candidate"'),
   "keep the unverified death candidate out of the live death path");
 assert.ok(weapons.includes("this.startReload(game)"));
-assert.ok(weapons.includes("d.id === 'rifle' ? 3.3 : d.reloadTime"));
+assert.ok(weapons.includes("player.char.getActionDuration('reload_idle') || d.reloadTime"));
 assert.ok(weapons.includes("game.player.weaponType = d.id"));
 assert.ok(main.includes("this.weapons.startReload(this)"));
 assert.ok(main.includes("LOADING VEHICLES & NPC CORE"));

@@ -50,12 +50,21 @@ export class Effects {
     const tGeo = new THREE.BoxGeometry(0.02, 0.02, 1);
     const tMat = new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
     for (let i = 0; i < tracerCount; i++) {
-      const t = new THREE.Mesh(tGeo, tMat);
+      const t = new THREE.Mesh(tGeo, tMat.clone());
       t.visible = false; t.frustumCulled = false;
       scene.add(t);
       this.tracers.push({ mesh: t, life: 0 });
     }
     this.tCursor = 0;
+    this.flashes = Array.from({ length: 6 }, () => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+      }));
+      sprite.visible = false;
+      scene.add(sprite);
+      return sprite;
+    });
+    this.flashCursor = 0;
 
     // ---- smoke sprites ----
     this.smokes = [];
@@ -133,6 +142,15 @@ export class Effects {
   bloodPuff(pos) {
     const c = new THREE.Color(0.5, 0.08, 0.05);
     this.burst(pos, 10, c, 3.5, .45, .3, 7);
+  }
+
+  muzzleFlash(point) {
+    const sprite = this.flashes[this.flashCursor++ % this.flashes.length];
+    sprite.position.copy(point);
+    sprite.visible = true;
+    sprite.scale.setScalar(.16 + .09 * Math.random());
+    sprite.material.rotation = Math.random() * Math.PI;
+    sprite.material.opacity = 1;
   }
 
   tracer(from, to, color = 0xffd080) {
@@ -243,6 +261,9 @@ export class Effects {
       this._particlesNeedUpload = false;
     }
 
+    for (const sprite of this.flashes) {
+      if (sprite.visible) sprite.visible = (sprite.material.opacity -= dt * 22) > 0;
+    }
     for (const t of this.tracers) {
       if (!t.mesh.visible) continue;
       t.life -= dt;

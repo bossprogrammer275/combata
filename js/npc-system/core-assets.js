@@ -1,3 +1,4 @@
+import { packedClip } from './packed-tracks.js';
 // Shared npc_core_001 asset loader. All live characters reuse this rig and clip cache.
 import * as THREE from 'three';
 import { FBXLoader } from '../lib/FBXLoader.js';
@@ -19,6 +20,8 @@ const IN_PLACE = new Set([
 // pelvis movement so the character actually sits; Rapier owns horizontal travel.
 const PRESERVE_VERTICAL_ROOT_MOTION = new Set([
   'enter_vehicle','exit_vehicle','vehicle_driver_idle','sit_idle',
+  'walk','walk_aim','run','rifle_run','sprint','crouch_walk','crouch_walk_aim',
+  'punch','block','hit_reaction','knocked_down',
 ]);
 export const NPC_ANIMATION_ALIASES = Object.freeze({
   crouch: 'crouch_idle', crouchWalk: 'crouch_walk', jump: 'jump_idle',
@@ -205,15 +208,9 @@ export async function loadNpcCoreClip(requestedKey) {
         clip.name = key;
         return clip;
       }
-      const url = './' + String(entry.file).replace(/^\.\//, '').replace(/^\//, '');
-      const group = await loadFbx(url);
-      const clip = group.animations?.[0]?.clone();
-      group.traverse((node) => {
-        node.geometry?.dispose();
-        if (node.material) (Array.isArray(node.material) ? node.material : [node.material]).forEach((mat) => mat?.dispose?.());
-      });
-      if (!clip?.tracks?.length) throw new Error('Downloaded FBX has no playable animation take: ' + entry.file);
-      clip.name = key;
+      // Keep one original take for interaction warping. Controller edits
+      // are made on a copy, so the first climb never decodes a second FBX.
+      const clip = (await loadNpcCoreInteractionClip(key)).clone();
       if (PRESERVE_VERTICAL_ROOT_MOTION.has(key)) stripControllerHorizontalRootTranslation(clip);
       else if (IN_PLACE.has(key)) stripControllerRootTranslation(clip);
       clip.optimize();
@@ -236,6 +233,8 @@ export async function loadNpcCoreInteractionClip(requestedKey) {
       const entry = manifest.animations?.[key];
       if (!entry?.file) throw new Error('npc_core_001 has no downloaded interaction animation: ' + key);
       const url = './' + String(entry.file).replace(/^\.\//, '').replace(/^\//, '');
+      const packed=await packedClip(NPC_CORE_ROOT,key,entry.file);
+      if(packed)return packed;
       const group = await loadFbx(url);
       const clip = group.animations?.[0]?.clone();
       group.traverse(node => {

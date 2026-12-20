@@ -4,7 +4,7 @@ import { NPCRig } from '../npc-interaction/rig.js';
 import { CLIP_FILES } from '../npc-interaction/profile.js';
 export const ROOT = new URL('..', import.meta.url).pathname;
 export function makeRig() {
-  const dir = ROOT + 'npc_core_001/animations/'; const model = loadFBX(dir + 'Idle.fbx'); const rig = new NPCRig(model);
+  const dir = ROOT + 'animations/'; const model = loadFBX(dir + 'Idle.fbx'); const rig = new NPCRig(model);
   for (const [role, f] of Object.entries(CLIP_FILES)) rig.addClip(role, f === 'Idle' ? model.animations[0] : loadFBX(dir + f + '.fbx').animations[0], { stripXZ: true });
   return rig;
 }

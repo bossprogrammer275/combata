@@ -1,3 +1,4 @@
+import { planCrossing } from './crossing.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { loadNpcCoreClip, loadNpcCoreInteractionClip, NPC_CORE_ROOT, NPC_CORE_TARGET_HEIGHT } from './core-assets.js';
@@ -5,6 +6,9 @@ import {
   NPCRig, PropInstance, planInteraction, WeaponSystem, buildGun,
 } from '../../data/models/npc/npc_core_001/npc-interaction/index.js';
 
+import { cloneGunModel } from '../../data/models/npc/npc_core_001/npc-interaction/weapon.js';
+
+let weaponTemplate;
 const ROOT = NPC_CORE_ROOT;
 const CALIBRATION_ROOT = ROOT + 'calibration/';
 const PROP_SOURCES = [
@@ -129,6 +133,10 @@ export class NpcInteractionRuntime {
   }
 
   async createPlan(assetRoot, request = {}, npcPosition = this.instance.root.position) {
+    if (request.crossing) {
+      await this.prepare(['idle','walk','crouch_idle','jump_idle','obstacle_climb']);
+      return planCrossing(this.rig, request.crossing);
+    }
     if (!assetRoot) return null;
     const source = findPropSource(assetRoot.userData?.npcInteractionAssetUrl);
     if (!source) return null;
@@ -159,7 +167,7 @@ export class NpcInteractionRuntime {
       if (toward.lengthSq() > 1e-6) toward.normalize();
       options.approach = options.approach || [toward.x, toward.z];
       if (calibrated.parts?.length && !Number.isInteger(options.part)) {
-        const localNpc = assetRoot.worldToLocal(npc.clone());
+        const localNpc = npc.clone().sub(position).applyQuaternion(quaternion.clone().invert());
         let nearest = 0;
         let nearestDistance = Infinity;
         calibrated.parts.forEach((part, index) => {
@@ -181,7 +189,7 @@ export class NpcInteractionRuntime {
     if (!plan?.evaluate || !Number.isFinite(plan.duration) || plan.duration <= 0) return false;
     this.clearPoseLayers();
     if (this.weaponSystem && this.weaponSystem.state !== 'unarmed') {
-      this.weaponSystem._set('unarmed');
+      this.weaponSystem.stow();
       this.weaponSystem.t = 0;
       this.weaponSystem.tick(0);
     }
@@ -234,12 +242,16 @@ export class NpcInteractionRuntime {
   async prepareWeapon() {
     await this.prepare(['idle', 'rifle_aim_idle']);
     if (this.weaponSystem) return this.weaponSystem;
-    if (!this.loader) this.loader = new GLTFLoader();
+    weaponTemplate ??= new GLTFLoader().loadAsync(WEAPON_URL).catch(error => {
+      weaponTemplate = null;
+      throw error;
+    });
     const [gltf, calibration] = await Promise.all([
-      this.loader.loadAsync(WEAPON_URL),
+      weaponTemplate,
       getJson(WEAPON_CALIBRATION_URL),
     ]);
-    this.weaponSystem = new WeaponSystem(this.rig, buildGun(gltf.scene, calibration), calibration);
+    this.weaponSystem ??= new WeaponSystem(this.rig, buildGun(cloneGunModel(gltf.scene), calibration), calibration);
+    this.weaponSystem.buildWidth=this.instance.buildWidth || 1;
     return this.weaponSystem;
   }
 
@@ -259,6 +271,10 @@ export class NpcInteractionRuntime {
 
   stop() {
     this.cancelPlan();
+    const strap = this.weaponSystem?.strap;
+    strap?.removeFromParent();
+    strap?.geometry.dispose();
+    strap?.material.dispose();
     this.weaponSystem?.gun?.removeFromParent();
     this.weaponSystem = null;
   }

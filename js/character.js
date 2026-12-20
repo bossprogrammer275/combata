@@ -1,3 +1,5 @@
+import { variation } from './wardrobe.js';
+import { dress, preferences } from "./appearance.js";
 // Player and combatants share the npc_core_001 humanoid rig.
 import * as THREE from 'three';
 import { loadNpcCoreBase, cloneNpcCoreModel, preloadNpcCoreAnimations } from './npc-system/core-assets.js';
@@ -10,7 +12,7 @@ const PLAYER_ANIMATION_KEYS = Object.freeze([
   'crouch_idle', 'crouch_walk', 'crouch_walk_aim',
   'rifle_aim_idle', 'crouch_aim_idle', 'reload_idle', 'jump_idle',
   'obstacle_climb', 'ladder_climb_up',
-  'punch', 'enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'
+  'punch', 'block', 'hit_reaction', 'knocked_down', 'enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'
 ]);
 let _baseGroup = null;
 let _clips = {};
@@ -38,8 +40,7 @@ async function ensureLoaded() {
   if (_baseGroup && _clips.idle) return;
   if (_loadingPromise) return _loadingPromise;
   _loadingPromise = (async () => {
-    _baseGroup = await loadNpcCoreBase();
-    _clips = await preloadNpcCoreAnimations(PLAYER_ANIMATION_KEYS);
+    [_baseGroup, _clips] = await Promise.all([loadNpcCoreBase(),preloadNpcCoreAnimations(PLAYER_ANIMATION_KEYS)]);
     if (!_clips.idle) throw new Error('npc_core_001 failed its required idle animation load');
     console.info('[Character] npc_core_001 ready; loaded ' + Object.keys(_clips).length
       + '/' + PLAYER_ANIMATION_KEYS.length + ' player animations');
@@ -109,7 +110,7 @@ export class Character {
     for (const [key, clip] of Object.entries(_clips)) {
       const action = this._mixer.clipAction(clip, clone);
       action.enabled = true;
-      const oneShot = ['jump_idle', 'reload_idle', 'obstacle_climb', 'punch', 'enter_vehicle', 'exit_vehicle'].includes(key);
+      const oneShot = ['jump_idle', 'reload_idle', 'obstacle_climb', 'punch', 'block', 'hit_reaction', 'knocked_down', 'enter_vehicle', 'exit_vehicle'].includes(key);
       action.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
       action.clampWhenFinished = oneShot;
       action.reset();
@@ -118,6 +119,8 @@ export class Character {
       this._actions[key] = action;
     }
     this._isBuilt = true;
+    this.wardrobeId=this.appearance.wardrobeId;
+    dress(this,this.appearance.isBot?{...variation(this.wardrobeId),...preferences('npc')}:preferences('player'));
     if (this._pendingState) {
       const state = this._pendingState;
       this._pendingState = null;
@@ -176,9 +179,13 @@ export class Character {
       };
       desired = this._actions[fallback[desired]] ? fallback[desired] : 'idle';
     }
-    const groundSpeed = Math.max(0, Number(state.groundSpeed) || 0);
-    const moving = groundSpeed > 0.14;
-    const aiming = Number(state.aim) > 0.1;
+    const weapon = this.interactionRuntime?.weaponSystem;
+    if (weapon) {
+      weapon.aim = Number(state.aim) || 0;
+      weapon.pitch = Number(state.pitch) || 0;
+      weapon.aimYaw = Number(state.aimYaw) || 0;
+      weapon.gun.visible = !['enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle', 'sit_idle'].includes(desired);
+    }
 
 
     // Only enter/reset a clip when the state actually changes. This prevents
@@ -303,8 +310,39 @@ export class Character {
       if (!this.interactionActive) this._poseMode = '';
       return;
     }
-    if (this._mixer) this._mixer.update(dt);
-    if (this.interactionRuntime?.weaponSystem) this.interactionRuntime.updateWeapon(dt, { sampleBase: false });
+    if (!this._mixer) return;
+    // Three skips unchanged tracks. Never use the previous frame's IK as
+    // the next animation sample (especially on held poses and recoil).
+    const runtime = this.interactionRuntime;
+    if (this._armPose) for (const [bone, q] of this._armPose) bone.quaternion.copy(q);
+    this._mixer.update(dt);
+    if (runtime?.weaponSystem) {
+      if (!this._armPose) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand']
+        .map(name => [runtime.rig.bone(name), new THREE.Quaternion()]);
+      for (const [bone, q] of this._armPose) q.copy(bone.quaternion);
+      runtime.updateWeapon(dt, { sampleBase: false });
+    }
+  }
+
+  sampleSeat(clip, progress, seated, blend, elapsed=0) {
+    if (this._armPose) for (const [bone,q] of this._armPose) bone.quaternion.copy(q);
+    if (!this._armPose || this._armPose.length<12) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand',
+      'LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot']
+      .map(name=>[this.interactionRuntime.rig.bone(name),new THREE.Quaternion()]);
+    for (const [key,action] of Object.entries(this._actions)) {
+      const weight = key===clip ? 1-blend : key===seated ? blend : 0;
+      if (weight) {
+        action.enabled = true;
+        action.play();
+        action.time = key===clip ? progress*action.getClip().duration : elapsed%action.getClip().duration;
+      }
+      action.setEffectiveWeight(weight);
+    }
+    this._poseMode = blend===1 ? seated : clip;
+    this._mixer.update(0);
+    for (const [bone,q] of this._armPose) q.copy(bone.quaternion);
+    const w=this.interactionRuntime.weaponSystem;
+    if (w) w.gun.visible = w.strap.visible = false;
   }
 
   getActionDuration(key) {
@@ -312,6 +350,7 @@ export class Character {
   }
 
   setRestPose() {
+    this.interactionRuntime?.weaponSystem?.stow();
     this._forceRestPose = true;
     this._poseMode = 'idle';
     this._pendingWeaponPose = { aiming: false, moving: false };

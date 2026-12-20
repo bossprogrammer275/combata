@@ -40,8 +40,16 @@ export function planClimb(rig, clipData, ob, { blendIn = 0.4, blendOut = 0.6, ma
   const E = ob.edge.clone(); const Rv = v => rotY(v, yaw);
   const rootBase = new THREE.Vector3(E.x, 0, E.z).sub(Rv(new THREE.Vector3(0, 0, edgeZ))).addScaledVector(new THREE.Vector3(ob.approach[0], 0, ob.approach[1]), -standOff);   // stand a little back from the wall: the clip hugs it         // the clip's lip (z = edgeZ) lands on the real lip
   const cp = tau => { const rm = rig.rootMotionAt(ROLE, tau); return rootBase.clone().add(Rv(new THREE.Vector3(rm.x, 0, rm.z))); };
-  const rootAt = tau => ({ pos: cp(tau).setY(floorY + warp(tau)), yaw });
-  const wallZ = E;                                                     // wall face passes through the lip, facing the climber
+  // Leave room for the elbows during the first reach, then recover the
+  // measured wall spacing before the next contact. Keep the top plant fixed.
+  const firstPlant = Math.min(...wins.slice(2).flat().filter(h => h.kind === 'top').map(h => h.t0));
+  const rootAt = tau => {
+    const clearance = (.046 + .008 * (1 - ss(tS / .35))) * (1 - ss((tau - tS) / .55));
+    const pos = cp(tau).addScaledVector(dirV, -clearance);
+    const kneeLift = Number.isFinite(firstPlant)
+      ? .026 * fade(tau, firstPlant-.13, firstPlant+.15, .11, .12) : 0;
+    return { pos: pos.setY(floorY + warp(tau) + kneeLift), yaw };
+  };
   // pins from clip holds
   const pins = []; const tAt = tp => tS + (tp - blendIn); const total = blendIn + (T - tS) + blendOut; const tEnd = blendIn + (T - tS);
   const dirV = new THREE.Vector3(ob.approach[0], 0, ob.approach[1]);
@@ -60,13 +68,39 @@ export function planClimb(rig, clipData, ob, { blendIn = 0.4, blendOut = 0.6, ma
   }));
   // idle <-> clip blends
   const m0 = (() => { const save = rig.root.position.clone(); rig.root.position.copy(rootAt(tS).pos).setY(floorY); rig.root.rotation.set(0, yaw, 0); rig.samplePose([{ role: 'idle', time: 0 }]); const o = { L: rig.pos('LeftFoot').clone(), R: rig.pos('RightFoot').clone(), qL: rig.quat('LeftFoot'), qR: rig.quat('RightFoot'), iPL: rig.palm('Left').clone(), iPR: rig.palm('Right').clone() }; rig.root.position.copy(rootAt(tS).pos); rig.root.updateMatrixWorld(true); rig.samplePose([{ role: ROLE, time: tS }]); o.cL = rig.pos('LeftFoot').clone(); o.cR = rig.pos('RightFoot').clone(); o.cqL = rig.quat('LeftFoot'); o.cqR = rig.quat('RightFoot'); rig.root.position.copy(save); return o; })();
+  // The idle shoes extend just below the skeleton origin. Lift the
+  // initial pin and account for sole rotation while rolling onto the toes.
+  m0.L.y += .006;
+  m0.R.y += .006;
   const rEnd = rootAt(T); const endStand = { pos: new THREE.Vector3(rEnd.pos.x, floorY + H, rEnd.pos.z), yaw };
-  const footPin = (limb, side) => ({ kind: 'bone', limb, weight: t => (t < blendIn ? 1 : 0), target: t => (side > 0 ? m0.L : m0.R).clone().lerp(side > 0 ? m0.cL : m0.cR, ss(t / blendIn)), orient: t => (side > 0 ? m0.qL : m0.qR).clone().slerp(side > 0 ? m0.cqL : m0.cqR, ss(t / blendIn)) });
+  const rollingFoot = (side,t) => {
+    const phase = ss(t / blendIn);
+    const point = (side > 0 ? m0.L : m0.R).clone().lerp(side > 0 ? m0.cL : m0.cR, phase);
+    point.y += .032 * Math.sin(Math.PI * phase) * ss(tS / .4);
+    return point;
+  };
+  const footPin = (limb, side) => ({ kind: 'bone', limb, weight: t => (t < blendIn ? 1 : 0), target: t => rollingFoot(side,t), orient: t => (side > 0 ? m0.qL : m0.qR).clone().slerp(side > 0 ? m0.cqL : m0.cqR, ss(t / blendIn)) });
   pins.push(footPin('LeftFoot', 1), footPin('RightFoot', -1));
   const plan = new Plan(rig, { name: 'climb', duration: total,
     layers: t => { if (t < blendIn) { const b = ss(t / blendIn); return [{ role: 'idle', time: 0, weight: 1 - b }, { role: ROLE, time: tS, weight: b }]; } if (t <= tEnd) return [{ role: ROLE, time: tAt(t), weight: 1 }]; const b = ss((t - tEnd) / blendOut); return [{ role: ROLE, time: T, weight: 1 - b }, { role: 'idle', time: 0, weight: b }]; },
     root: t => { if (t < blendIn) { const r = rootAt(tS); r.pos.y = lerp(floorY, r.pos.y, ss(t / blendIn)); return r; } if (t <= tEnd) return rootAt(Math.max(tS, tAt(t))); const b = ss((t - tEnd) / blendOut); return { pos: rEnd.pos.clone().lerp(endStand.pos, b), yaw }; },
-    pins });
+    pins,
+    // Let the scapula travel the last few centimetres on extended holds.
+    // The next sampled frame restores the unmodified local transforms.
+    post: t => {
+      for (const pin of pins) {
+        if (pin.kind !== 'palm' || pin.hold !== 'top') continue;
+        const weight = pin.weight(t);
+        if (weight < .9) continue;
+        const residual = pin.target(t).clone().sub(rig.palm(pin.side));
+        const arm = rig.bone(pin.side + 'Arm');
+        residual.clampLength(0,.046).multiplyScalar(ss((weight-.9)/.1));
+        const desired = arm.getWorldPosition(new THREE.Vector3()).add(residual);
+        arm.position.copy(arm.parent.worldToLocal(desired));
+        arm.updateMatrixWorld(true);
+      }
+    }
+  });
   // blend-out foot pins: both soles stay on the top surface while the body rises
   const endQ = (() => { const save = rig.root.position.clone(); rig.root.position.copy(endStand.pos); rig.root.rotation.set(0, yaw, 0); rig.root.updateMatrixWorld(true); rig.samplePose([{ role: 'idle', time: 0 }]); const q = [rig.quat('LeftFoot'), rig.quat('RightFoot')]; rig.root.position.copy(save); return q; })();
   const lastFeet = [2, 3].map(j => wins[j].at(-1)); const outFoot = (limb, j, sideSign) => { const h = lastFeet[j - 2]; const w = Rv(h.p.clone()).add(rootBase); const startP = new THREE.Vector3(w.x, floorY + H + ANKLE_SOLE, w.z); return { kind: 'bone', limb, weight: t => (t > tEnd ? 1 : 0), target: () => startP, orient: () => endQ[j - 2] }; };

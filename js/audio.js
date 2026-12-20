@@ -6,7 +6,7 @@ export class GameAudio {
     this.ctx = null;
     this.master = null;
     this.volume = 1.4;
-    this._disabled = quality === 'ultra-low';
+    this._disabled = false;
     this.vehicleSoundEngines = null;
   }
 
@@ -16,7 +16,12 @@ export class GameAudio {
     this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
-    this.master.connect(this.ctx.destination);
+    const limiter = this.ctx.createDynamicsCompressor();
+    limiter.threshold.value = -9;
+    limiter.ratio.value = 12;
+    limiter.attack.value = .002;
+    limiter.release.value = .15;
+    this.master.connect(limiter).connect(this.ctx.destination);
     // reusable noise buffer
     const len = this.ctx.sampleRate * 2;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -39,9 +44,9 @@ export class GameAudio {
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
 
-  _noise(dur, filterType, freq, q, gain, decay = null, freqEnd = null) {
+  _noise(dur, filterType, freq, q, gain, decay = null, freqEnd = null, delay = 0) {
     if (!this.ctx || this._disabled) return null;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     src.loop = true;
@@ -52,7 +57,7 @@ export class GameAudio {
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + (decay || dur));
     src.connect(f).connect(g).connect(this.master);
-    src.start(t); src.stop(t + dur + .05);
+    src.start(t, Math.random() * this.noiseBuf.duration); src.stop(t + dur + .05);
     return g;
   }
 
@@ -76,7 +81,10 @@ export class GameAudio {
   _shot(profile, dist = 0) {
     if (!this.ctx) return;
     const a = this._att(dist);
-    const t = this.ctx.currentTime;
+    // Early reflections, distant tail and a separate action cycle.
+    this._noise(.13, 'bandpass', 1150, .62, .2*a, .13, 470, .052);
+    this._noise(.47, 'lowpass', 1650, .55, .14*a, .45, 115, .096);
+    if (dist < 4) this._noise(.042, 'bandpass', 3850, 2, .1, .038, 870, .063);
     // 1) sharp crack transient (very short bandpassed noise burst)
     this._noise(profile.crack, 'bandpass', profile.crackFreq, profile.crackQ || 1.2, profile.crackGain * a, profile.crackDecay);
     // 2) low body "boom" of the propellant
@@ -138,8 +146,22 @@ export class GameAudio {
   enemyShot(dist) { this.gunshot('rifle', Math.max(dist, 1)); }
 
   reload(stage = 0) {
-    if (stage === 0) { this._tone(900, .04, .15, 'square', 500); this._noise(.06, 'bandpass', 1800, 3, .2); }
-    else { this._tone(600, .05, .2, 'square', 1100); this._noise(.05, 'bandpass', 2400, 3, .25); }
+    const pitch = [1400, 2800, 890][stage];
+    this._noise(.052, 'bandpass', pitch, 2, .27, .05, 480);
+    this._noise(.045, 'bandpass', pitch * 1.8, 3, .18, .042, 920, .048);
+    this._noise(.13, 'lowpass', 500, .8, .12, .11, 110, .025);
+  }
+
+  door(close) {
+    this._noise(.075, 'bandpass', close ? 620 : 1700, 1.6, .25, .07, 430);
+    this._noise(.23, 'lowpass', close ? 320 : 720, 1, close ? .52 : .18, .21, 68, .038);
+    if (close) this._tone(102, .16, .24, 'sine', 42);
+  }
+
+  swing() { this._noise(.23, 'bandpass', 380, .6, .13, .22, 1850, .14); }
+  impact() {
+    this._noise(.11, 'lowpass', 1600, .6, .5, .09, 120);
+    this._tone(135, .105, .29, 'sine', 48);
   }
 
   hitmarker(kill = false) {
@@ -183,7 +205,10 @@ export class GameAudio {
     this._noise(.12, 'bandpass', 700 + Math.random() * 200, .7, .35, .1, 300);
   }
 
-  footstep() { this._noise(.05, 'lowpass', 400 + Math.random() * 200, 1, .08, .045); }
+  footstep(force = 1) {
+    this._noise(.105, 'lowpass', 370 + Math.random() * 150, 1, .22 * force, .09, 82);
+    this._noise(.13, 'bandpass', 900 + Math.random() * 750, .75, .057 * force, .12, 490, .038);
+  }
 
   // Route real vehicle telemetry into the matching authored sound module.
   updateVehicleEngine(vehicle, telemetry) {

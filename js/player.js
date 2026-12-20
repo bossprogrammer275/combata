@@ -1,7 +1,9 @@
+import { dress, preferences, saveStyle } from './appearance.js';
 // Player: pointer-lock third-person controller with capsule-vs-AABB collision.
 // Physics/collision and the npc_core_001 character adapter are kept separate.
 // This state object is also suitable for network replication later.
 import * as THREE from 'three';
+import { findCrossing } from './npc-system/crossing.js';
 import { Character } from './character.js';
 
 export class Player {
@@ -143,6 +145,8 @@ export class Player {
     if (this.reloadLocked || this.skydive || this.climbing || this._traversal
       || this._climbPhase || this._punchCooldown > 0
       || ['enter_vehicle', 'exit_vehicle', 'vehicle_driver_idle'].includes(this.actionAnimation)) return false;
+    if (!this.onGround || this.crouched) return false;
+    this.char.interactionRuntime?.weaponSystem?.stow();
     this.actionAnimation = 'punch';
     this._punchElapsed = 0;
     this._punchCooldown = 0.62;
@@ -176,18 +180,25 @@ export class Player {
     else this.char.root.visible = !this.firstPerson;
   }
 
-  // apply the persistent profile's equipped cosmetics — FBX model ignores cloth colors, only weapon/outfit matters
-  applyProfile(profile) {
+  applyProfile(profile, changed) {
     const eq = profile.data.equipped;
-    const palette = this.clothesPalette;
-    const color = palette[eq.clothColor % palette.length];
     this.colorIndex = eq.clothColor;
-    // FBX has baked textures — outfit tint not rebuild, just keep weapon sync
-    this.setAppearance({
-      outfit: eq.outfit,
-      weaponType: this.weaponType,
-      showCap: !!eq.cap, glasses: !!eq.glasses,
-    });
+    const style=preferences('player');
+    if(changed==='outfit') {
+      const uniforms={
+        navy:['#2d3e59','#1d2532','Plain'],soldier:['#8c7355','#514938','Plain'],
+        casual:['#576884','#444954','Check'],urban:['#626870','#393f44','Field'],
+        camo:['#596046','#383e32','Field'],cadpat:['#435337','#303925','Field']
+      };
+      const [shirt,pants,fabric]=uniforms[eq.outfit] || uniforms.casual;
+      Object.assign(style,{shirt,pants,fabric});
+    }
+    if(changed==='cloth')style.shirt='#'+new THREE.Color().fromArray(this.clothesPalette[this.colorIndex]).getHexString();
+    if(changed==='cap' || style.cap==null)style.cap=!!eq.cap;
+    if(changed==='cap')style.hat=eq.cap?'Baseball':'None';
+    if(changed==='shades' || style.shades==null)style.shades=!!eq.glasses;
+    saveStyle('player',style);
+    if(this.char.model)dress(this.char,style);
   }
 
   onMouseMove(dx, dy) {
@@ -249,19 +260,28 @@ export class Player {
   }
 
   update(dt, input) {
-    const k = this.reloadLocked
+    let k = this.reloadLocked
       ? { ...input, forward: 0, right: 0, sprint: false, jump: false, crouch: false, climb: false, ads: false, fire: false, melee: false }
       : input;
     // Track the physical key even while controls are locked so holding Space
     // through a reload cannot trigger a delayed jump when the reload ends.
-    const jumpPressed = !this.reloadLocked && !!input.jump && !this._jumpWasDown;
+    const jumpPressed = !this.reloadLocked && !this.actionAnimation && !input.melee && !input.guard && !!input.jump && !this._jumpWasDown;
     this._jumpWasDown = !!input.jump;
     this._punchCooldown = Math.max(0, this._punchCooldown - Math.min(Math.max(dt, 0), 0.05));
+    if (this.actionAnimation === 'block' && (!k.guard || k.melee)) this.actionAnimation = null;
     if (k.melee && !this.actionAnimation) this.startPunch();
+    if (k.guard && this.onGround && !this.actionAnimation && !this.climbing && !this.reloadLocked && !this.skydive) {
+      this.char.interactionRuntime?.weaponSystem?.stow();
+      this.actionAnimation = 'block';
+    }
+    if (this.actionAnimation) {
+      k = { ...k, forward: 0, right: 0, sprint: false, crouch: false, climb: false, ads: false, fire: false };
+    }
     if (this.actionAnimation === 'punch') {
+      if (this._punchElapsed === 0) this.audio.swing?.();
       this._punchElapsed += Math.min(Math.max(dt, 0), 0.05);
       // The strike is applied once during forward arm extension.
-      if (!this._punchImpactFired && this._punchElapsed >= 0.34) {
+      if (!this._punchImpactFired && this._punchElapsed >= 0.39) {
         this._punchImpactFired = true;
         this._punchImpactPending = true;
       }
@@ -321,17 +341,11 @@ export class Player {
     const frameStartZ = this.pos.z;
     this.crouched = !!k.crouch;
     const rawMoving = (k.forward !== 0 || k.right !== 0) ? 1 : 0;
-    this.sprinting = !!(k.sprint && rawMoving && !this.crouched);
+    this.sprinting = !!(k.sprint && rawMoving && !this.crouched && !k.ads && !k.fire);
 
-    // Crouching = stationary: no walk, no run, only aim/shoot
-    if (this.crouched) {
-      this.vel.x *= 0.85;
-      this.vel.z *= 0.85;
-    }
-    const speed = this.crouched ? 0 : this.baseSpeed * (this.sprinting ? this.sprintMult : 1);
+    const speed = this.crouched ? 1.28 : this.baseSpeed * (this.sprinting ? this.sprintMult : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const fwd = this.crouched ? 0 : k.forward;
-    const rgt = this.crouched ? 0 : k.right;
+    const fwd = k.forward, rgt = k.right;
     const moving = (fwd !== 0 || rgt !== 0) ? 1 : 0;
     let mx = fwd * (-sin) + rgt * cos;
     let mz = fwd * (-cos) + rgt * (-sin);
@@ -458,23 +472,8 @@ export class Player {
 
     // climb trigger — GTA-style: press F to start climbing, then all controls are disabled
     if (k.climb && this._traversalCooldown <= 0 && this.onGround && !this.skydive && !this._climbPhase && !this.nearPortal) {
-      let hit = this.world.findTraversalCandidateHit?.(this.pos, this.yaw, 1.8) || null;
-      let collider = hit?.collider || null;
-      let calibrated = hit?.candidate || null;
-      if (!collider) {
-        collider = this.world.climbableAt(this.pos, this.radius + 1.5);
-        if (collider) hit = this.world.findClimbableHit?.(this.pos, collider) || null;
-      }
-      if (!collider) {
-        const rayHit = this.world.findClimbWallHit?.(this.pos, this.yaw, 1.8, 0.5, 2.8);
-        if (rayHit) { collider = rayHit.collider; hit = rayHit; }
-        else collider = this.world.findClimbWall(this.pos, this.yaw, 1.8, 0.5, 2.8);
-      }
-      if (collider && !hit) hit = this.world.findClimbableHit?.(this.pos, collider) || null;
-      if (collider) {
-        calibrated ||= this.world.getTraversalCandidateForCollider?.(collider, this.pos) || null;
-        if (this._startClimb(collider, hit, calibrated)) return;
-      }
+      const crossing = findCrossing(this.world, this.pos, this.yaw, this.radius);
+      if (crossing && this._startClimb(crossing)) return;
     }
 
     // eye height & head bob
@@ -486,9 +485,12 @@ export class Player {
     this.bobPhase += dt * (this.sprinting ? 13 : 9) * Math.max(speedRatio, .01) * (moving ? 1 : 0);
 
     // footsteps
-    if (moving && this.onGround) {
-      this.stepTimer -= dt * (this.sprinting ? 1.6 : 1);
-      if (this.stepTimer <= 0) { this.audio.footstep(); this.stepTimer = .42; }
+    if (moving && this.onGround && Math.hypot(this._animationVelocityX, this._animationVelocityZ) > .2) {
+      this.stepTimer -= dt;
+      if (this.stepTimer <= 0) {
+        this.audio.footstep(this.crouched ? .45 : this.sprinting ? 1.3 : 1);
+        this.stepTimer = this.crouched ? .52 : this.sprinting ? .27 : .4;
+      }
     }
 
     // ---- body pose state (smoothed, networkable) ----
@@ -501,13 +503,7 @@ export class Player {
     const targetLean = moving ? Math.max(-1, Math.min(1, this._moveX * 1.4)) : 0;
     this.leanAmount += (targetLean - this.leanAmount) * Math.min(dt * 8, 1);
 
-    // ---- body facing: the mesh turns to MOVE direction, never to the look
-    // camera. So looking around only orbits the camera; the player stays put. ----
-    // When AIMING while STANDING STILL we turn the whole body to face the look
-    // direction (over-the-shoulder 3rd person) so the gun lines up on target.
-    // But while WALKING or RUNNING the body keeps facing the MOVE direction — it
-    // must NOT snap to the camera. The upper spine still twists toward the aim via
-    // the layered bone blend in character.js (aimYaw), so the gun tracks targets.
+    // Strafe with the sight line while aiming. Free movement follows travel.
     let faceYaw = this.bodyYaw;
     if (this.climbing && this._climbCol && this._climbWallNormal) {
       if (this._climbPhase === 'drop' || this._climbPhase === 'over') {
@@ -517,7 +513,7 @@ export class Player {
         const ccz = (this._climbCol.min.z + this._climbCol.max.z) / 2;
         faceYaw = Math.atan2(-(ccx - this.pos.x), -(ccz - this.pos.z));
       }
-    } else if (this.aimAmount > 0.5 && !moving) {
+    } else if (this.aimAmount > 0.12 || this.actionAnimation) {
       faceYaw = this.yaw;
     } else if (moving) {
       // Face the direction the body is actually travelling, not the new key
@@ -618,7 +614,10 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.onGround = false;
     if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
-    state.lastSafePosition.copy(this.pos);
+    if (!state.planted && this.char.interactionRuntime.elapsed > .32) {
+      state.planted = true;
+      this.audio.footstep(.7);
+    }
     if (!this.char.interactionActive) { this.onGround = true; state.completed = true; }
   }
 
@@ -652,21 +651,17 @@ export class Player {
     this._animationVelocityX = 0;
     this._animationVelocityZ = 0;
     this._jumpFromIdle = false;
+    this.physics?.setPlayerCollisionEnabled(true);
+    this.char.setFirstPerson(this.firstPerson);
     this.landDip = aborted ? 0.04 : 0.11;
     if (!aborted) this.audio?.footstep?.();
     if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
     this.bodyYaw = this.yaw;
   }
 
-  _startClimb(collider, hit = null, calibrated = null) {
-    if (!collider || this._traversal || !calibrated?.accepted || calibrated.requiresReview) return false;
-    let assetRoot = calibrated.node || null;
-    while (assetRoot && !assetRoot.userData?.npcInteractionAssetUrl) assetRoot = assetRoot.parent;
-    const assetUrl = assetRoot?.userData?.npcInteractionAssetUrl || '';
-    if (!assetRoot || !/(hedge[.]glb|fence[^/]*[.]glb)$/i.test(assetUrl)) return false;
-    const toward = assetRoot.getWorldPosition(new THREE.Vector3()).sub(this.pos).setY(0);
-    if (toward.lengthSq() < 1e-6) return false;
-    toward.normalize();
+  _startClimb(crossing) {
+    if (!crossing || this._traversal) return false;
+    const {direction:toward, collider} = crossing;
     const state = { imported: true, ready: false, failed: false, completed: false, aborted: false, lastSafePosition: this.pos.clone() };
     this._traversal = state;
     this.yaw = Math.atan2(-toward.x, -toward.z);
@@ -682,7 +677,10 @@ export class Player {
     this._climbWallNormal = toward.clone().negate();
     this._climbPhase = 'interaction';
     if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
-    this.char.playInteraction(assetRoot, { action: 'cross' }, this.pos)
+    this.char.interactionRuntime?.weaponSystem?.stow();
+    this.physics?.setPlayerCollisionEnabled(false);
+    this.char.setFirstPerson(false);
+    this.char.playInteraction(null, { crossing }, this.pos)
       .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })
       .catch(() => { if (this._traversal === state) { state.ready = true; state.failed = true; } });
     return true;
@@ -690,11 +688,7 @@ export class Player {
 
   nearestClimbable() {
     if (!this.world) return null;
-    // Check explicit climbable objects first
-    const c = this.world.climbableAt(this.pos, this.radius + 1.5);
-    if (c) return c;
-    // GTA-style: check any wall within reach via ray forward
-    return this.world.findClimbWall(this.pos, this.yaw, 1.8, 0.5, 2.8);
+    return findCrossing(this.world, this.pos, this.yaw, this.radius)?.collider || null;
   }
 
   // nearest walkable rooftop within reach of the player (for the "press Y" prompt)

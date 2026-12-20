@@ -1,3 +1,6 @@
+import { SeatPicker } from './seat-picker.js';
+import { Workshop } from './workshop.js';
+import { dress, preferences, saveStyle } from './appearance.js';
 // STATIC COMMAND — single-player open world (free roam).
 // Handcrafted city loaded from a scene JSON. Third-person / first-person, combat,
 // fast travel, achievements. Multiplayer removed.
@@ -209,6 +212,7 @@ class Game {
     this.vehicles = new VehicleSystem(this.scene, this.world, this.camera, this.audio, this.physics);
     const vehicleStartup = this.vehicles.buildFromWorld();
     this.vehicles.setPlayerRef(this.player);
+    this.seatPicker=new SeatPicker();
     setLoad(0.74, 'LOADING VEHICLES & NPC CORE…');
     this.civilians = new Civilians(this.scene, this.world, {
       quality,
@@ -258,7 +262,7 @@ class Game {
       this.hud.hideTransitMenu();
     }
     if (this.tools && this.tools.isOpen()) this.tools.close();
-    if (this.vehicles?.driver && this.player) this.vehicles.exit(this.player);
+    this.vehicles?.resetOccupant(this.player);
     if (this.audio?.stopEngine) this.audio.stopEngine();
     if (this._driveKeys) this._driveKeys.clear();
     if (this._crouchKeys) this._crouchKeys.clear();
@@ -299,6 +303,7 @@ class Game {
     al.innerHTML = '';
     for (const a of SHOP.ammo) {
       const cur = this.weapons ? this.weapons.defs.find(d => d.id === a.weapon) : null;
+      if (!cur) continue;
       const curReserve = (cur && cur.state) ? cur.state.reserve : '—';
       const row = document.createElement('div'); row.className = 'shop-item';
       row.innerHTML = `<div><div class="nm">${a.name}</div><div class="ds">◈ ${a.price} · RESERVE: ${curReserve}</div></div>`;
@@ -339,6 +344,7 @@ class Game {
       bugatti: { name: 'BUGATTI CHIRON PUR SPORT', className: 'HYPERCAR' },
       escalade: { name: 'CADILLAC ESCALADE ESV', className: 'LUXURY SUV' },
     };
+    this.workshop = new Workshop(this);
     list.replaceChildren();
     Object.keys(CAR_MODELS).forEach((kind, index) => {
       const tune = CAR_PHYSICS[kind] || {};
@@ -356,7 +362,7 @@ class Game {
       button.type = 'button';
       button.className = 'vehicle-spawn-card';
       button.dataset.vehicleKind = kind;
-      button.setAttribute('aria-label', 'Spawn ' + meta.name);
+      button.setAttribute('aria-label', 'Customize ' + meta.name);
       const number = document.createElement('span');
       number.className = 'vehicle-spawn-number';
       number.textContent = String(index + 1).padStart(2, '0');
@@ -366,14 +372,12 @@ class Game {
       const type = document.createElement('span');
       type.className = 'vehicle-spawn-meta';
       type.textContent = meta.className + ' · ' + powertrain + ' · ' + drivetrain + speed;
-      const action = document.createElement('span');
-      action.className = 'vehicle-spawn-action';
-      action.textContent = 'SPAWN VEHICLE →';
-      button.append(number, name, type, action);
-      button.addEventListener('click', () => {
+      button.title=type.textContent;
+      button.append(number, name);
+      button.addEventListener('click', () => this.workshop.choose(kind,()=>{
         this.toggleVehicleSpawnMenu(false);
         this.requestVehicleSpawn(kind, meta.name);
-      });
+      }));
       list.appendChild(button);
     });
   }
@@ -386,7 +390,7 @@ class Game {
       : !this.vehicleSpawnMenuOpen;
 
     if (shouldOpen) {
-      if (this.state !== 'playing' || !this.vehicles || this.player?.skydive) return false;
+      if (this.state !== 'playing' || !this.vehicles || this.vehicles._enterState || this.player?.skydive) return false;
       if (this.vehicleSpawnMenuOpen) return true;
       if (this.transitMenuOpen) {
         this.transitMenuOpen = false;
@@ -408,12 +412,16 @@ class Game {
       // Set the open flag before releasing pointer lock; the lock-change
       // handler must not interpret this intentional menu interaction as pause.
       if (document.pointerLockElement) document.exitPointerLock();
-      menu.querySelector('[data-vehicle-kind]')?.focus();
+      const kind=this.vehicles.driver?.kind || this.vehicles.vehicles[0]?.kind;
+      const button=menu.querySelector('[data-vehicle-kind="'+kind+'"]') || menu.querySelector('[data-vehicle-kind]');
+      button.focus();
+      button.click();
       return true;
     }
 
     if (!this.vehicleSpawnMenuOpen) return false;
     this.vehicleSpawnMenuOpen = false;
+    this.workshop.release();
     menu.classList.add('hidden');
     menu.setAttribute('aria-hidden', 'true');
     if (restorePointer && this.state === 'playing') this.lockPointer();
@@ -442,7 +450,7 @@ class Game {
 
   // ===== FREE ROAM =====
   startFreeRoam() {
-    if (this.vehicles?.driver && this.player) this.vehicles.exit(this.player);
+    this.vehicles?.resetOccupant(this.player);
     this.match = { mode: 'freeroam', running: true };
     this.audio.init();
     this.audio.setVolume(parseFloat(document.getElementById('vol').value));
@@ -630,12 +638,14 @@ class Game {
   }
 
   respawn() {
+    this.vehicles?.resetOccupant(this.player);
     document.getElementById('death-screen').style.display = 'none';
     this.hp = this.maxHp;
     this.killChain = { count: 0, timer: 0 };
     this.weapons.equip(0, true);
-    const d0 = this.weapons.defs[0], d1 = this.weapons.defs[1], d2 = this.weapons.defs[2];
-    for (const d of [d0, d1, d2]) if (d.state) { d.state.mag = d.mag; d.state.reserve = 240; }
+    for (const weapon of this.weapons.defs) {
+      if (weapon.state) Object.assign(weapon.state, { mag: weapon.mag, reserve: weapon.reserve, cooldown: 0 });
+    }
     const s = this.world.startPoint;
     const supportY = this.world.groundHeightAt
       ? this.world.groundHeightAt(s.x, s.z)
@@ -647,6 +657,8 @@ class Game {
     this.player._animationVelocityX = 0;
     this.player._animationVelocityZ = 0;
     this.player.yaw = s.yaw != null ? s.yaw : Math.PI;
+    this.player.bodyYaw = this.player.yaw;
+    this.player.actionAnimation = null;
     this.player.pitch = 0;
     this.player.onGround = true;
     this.player.skydive = false;
@@ -660,6 +672,7 @@ class Game {
   }
 
   resetRun() {
+    this.vehicles?.resetOccupant(this.player);
     this.stats = { score: 0, kills: 0, deaths: 0, shotsFired: 0, shotsHit: 0 };
     this.diff = { dmg: 1.3, acc: 0.95, spd: 1.25, aggro: 1 };
     this.hp = 100;
@@ -699,6 +712,8 @@ class Game {
     this.player._animationVelocityX = 0;
     this.player._animationVelocityZ = 0;
     this.player.yaw = s.yaw != null ? s.yaw : Math.PI;
+    this.player.bodyYaw = this.player.yaw;
+    this.player.actionAnimation = null;
     this.player.pitch = 0;
     this.player.onGround = true;
     if (this.physics) this.physics.setPlayerPosition(this.player.pos.x, this.player.pos.y, this.player.pos.z);
@@ -716,7 +731,7 @@ class Game {
 
   registerKill(enemy, headshot, weaponDef) {
     if (enemy && enemy.isPlayer) return;
-    if (enemy && enemy.civilian) { this.civilianDown(enemy); return; }
+    if (enemy?.civilian) return; // Civilian.takeDamage emits onCasualty once.
     this.stats.kills++;
     const base = headshot ? 150 : 100;
     this.killChain.count++;
@@ -862,12 +877,12 @@ class Game {
       this.audio && this.audio.click && this.audio.click();
     });
 
-    $('outfit-sel').onchange = (e) => { this.profile.equip('outfit', e.target.value); this.player.applyProfile(this.profile); this.refreshMenu(); };
-    $('cloth-sel').onchange = (e) => { this.profile.equip('cloth', parseInt(e.target.value, 10)); this.player.applyProfile(this.profile); this.refreshMenu(); };
+    $('outfit-sel').onchange = (e) => { this.profile.equip('outfit', e.target.value); this.player.applyProfile(this.profile,'outfit'); this.refreshMenu(); };
+    $('cloth-sel').onchange = (e) => { this.profile.equip('cloth', parseInt(e.target.value, 10)); this.player.applyProfile(this.profile,'cloth'); this.refreshMenu(); };
     $('buy-cap').onclick = () => { const r = this.profile.buy('caps'); this.hud.toast(r.ok ? 'Cap owned!' : r.msg); this.refreshMenu(); };
     $('buy-glasses').onclick = () => { const r = this.profile.buy('glasses'); this.hud.toast(r.ok ? 'Shades owned!' : r.msg); this.refreshMenu(); };
-    $('toggle-cap').onclick = () => { this.profile.equip('cap', !this.profile.data.equipped.cap); this.player.applyProfile(this.profile); this.refreshMenu(); };
-    $('toggle-glasses').onclick = () => { this.profile.equip('glasses', !this.profile.data.equipped.glasses); this.player.applyProfile(this.profile); this.refreshMenu(); };
+    $('toggle-cap').onclick = () => { this.profile.equip('cap', !this.profile.data.equipped.cap); this.player.applyProfile(this.profile,'cap'); this.refreshMenu(); };
+    $('toggle-glasses').onclick = () => { this.profile.equip('glasses', !this.profile.data.equipped.glasses); this.player.applyProfile(this.profile,'shades'); this.refreshMenu(); };
 
     this.buildVehicleSpawnMenu();
     const vehicleMenu = $('vehicle-spawn-menu');
@@ -1192,6 +1207,7 @@ class Game {
         return;
       }
       if (e.repeat) return;
+      if (this.vehicles?._enterState && !['Escape','KeyK'].includes(e.code)) return;
       if (this.state === 'playing' && this.civilians?.currentConversation) {
         if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
           e.preventDefault();
@@ -1204,10 +1220,32 @@ class Game {
           return;
         }
       }
+      if(this.state==='playing' && this.seatPicker?.car && !this.transitMenuOpen && /^Digit[1-9]$/.test(e.code)
+          && this.seatPicker.select(Number(e.code.slice(-1))-1)) {
+        e.preventDefault();
+        return;
+      }
       switch (e.code) {
         case 'ShiftLeft': case 'ShiftRight': I.sprint = true; break;
         case 'Space': I.jump = true; e.preventDefault(); break;
         case 'KeyR': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.startReload(this); break;
+        case 'KeyH': I.guard = true; break;
+        case 'KeyJ':
+          if (!e.repeat && this.state === 'playing' && !this.vehicles.driver && !this.vehicles._enterState
+            && !this.enemyMgr.aliveCount()) {
+            const p = this.player;
+            const point = p.pos.clone().add(new THREE.Vector3(-Math.sin(p.yaw),0,-Math.cos(p.yaw)).multiplyScalar(8));
+            point.y = this.world.groundHeightAt(point.x, point.z, p.pos.y + 1);
+            if (!Number.isFinite(point.y) || !this.world.isCapsuleClearAt(point)) {
+              this.hud.toast('FIND OPEN SPACE FOR PRACTICE');
+              break;
+            }
+            const bot = new Enemy(this.scene, this.world, point, 1, this.diff);
+            bot.yaw = p.yaw + Math.PI;
+            this.enemyMgr.enemies.push(bot);
+            this.hud.toast('PRACTICE • P PUNCH / HOLD H TO GUARD');
+          }
+          break;
         case 'KeyP':
           if (this.state === 'playing' && !this.player.skydive && !this.vehicles?.driver && !this.vehicles?._enterState) {
             I.melee = true;
@@ -1255,7 +1293,7 @@ class Game {
             this.audio.resume();
             if (this.vehicles && this.vehicles.driver) {
               if (this.vehicles.exit(this.player)) this.audio.stopEngine();
-            } else if (this.civilians && this.player.onGround && !this.player.skydive && this.civilians.tryInteract(this.player)) {
+            } else if (!(this.seatPicker?.car && this.seatPicker.explicit) && this.civilians && this.player.onGround && !this.player.skydive && this.civilians.tryInteract(this.player)) {
               // Civilian interaction takes priority over nearby vehicle/tool interaction.
             } else if (this.vehicles && this.player.onGround && !this.player.skydive) {
               const preferred = this.vehicles.preferredVehicle;
@@ -1267,7 +1305,8 @@ class Game {
                 : this.vehicles.nearest(this.player.pos.x, this.player.pos.z, 4.5);
               if (v) {
                 this.vehicles.preferredVehicle = null;
-                this.vehicles.enter(v, this.player);
+                const seat=e.shiftKey?'front-passenger':this.seatPicker.car===v?this.seatPicker.selected:'driver';
+                if(!this.vehicles.enter(v,this.player,seat))this.hud.toast('CANNOT BOARD NOW');
               }
               else if (this.tools && this.tools.isOpen()) this.tools.close();
               else if (this.tools) this.tools.open();
@@ -1279,7 +1318,9 @@ class Game {
         case 'BracketRight': if (this.state === 'playing') this.cycleClothes(1); break;
         case 'KeyB': if (this.state === 'playing') this.toggleCap(); break;
         case 'KeyG': this.godMode = !this.godMode; this.hud.toast(this.godMode ? 'GOD MODE ON' : 'GOD MODE OFF'); break;
-        case 'Digit1': case 'Digit2': case 'Digit3': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.equip(parseInt(e.code.slice(5)) - 1); break;
+        case 'Digit1':
+          if (this.state === 'playing' && !this.player.skydive && !this.vehicles?.driver && !this.player.char.weaponEquipped) this.weapons.swap();
+          break;
         case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
           if (this.transitMenuOpen) {
             const idx = parseInt(e.code.slice(5)) - 1;
@@ -1326,6 +1367,7 @@ class Game {
         case 'ShiftLeft': case 'ShiftRight': I.sprint = false; break;
         case 'Space': I.jump = false; break;
         case 'KeyF': I.climb = false; break;
+        case 'KeyH': I.guard = false; break;
         case 'KeyZ': I.climb = false; break;
       }
     });
@@ -1334,7 +1376,7 @@ class Game {
       crouchKeys.clear();
       updateDriveAxes();
       updateCrouch();
-      I.sprint = false; I.jump = false;
+      I.sprint = false; I.jump = false; I.guard = false; I.fire = false; I.ads = false;
     });
     addEventListener('mousedown', (e) => {
       if (this.vehicleSpawnMenuOpen || this.state !== 'playing' || this.player.skydive || (this.tools && this.tools.isOpen())) return;
@@ -1354,6 +1396,7 @@ class Game {
         this.overview.dist = Math.max(15, Math.min(2400, this.overview.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
         return;
       }
+      if(this.state==='playing' && this.seatPicker?.car && this.seatPicker.cycle(e.deltaY))return;
       if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.swap(e.deltaY > 0 ? 1 : -1);
     }, { passive: true });
     addEventListener('mousemove', (e) => {
@@ -1511,11 +1554,13 @@ class Game {
     const p = this.player; const n = p.clothesPalette.length;
     p.colorIndex = (p.colorIndex + dir + n) % n;
     this.profile.data.equipped.clothColor = p.colorIndex; this.profile.save();
-    p.setAppearance({ shirt: p.clothesPalette[p.colorIndex] });
+    const style={...preferences('player'),shirt:'#'+new THREE.Color().fromArray(p.clothesPalette[p.colorIndex]).getHexString()};
+    saveStyle('player',style);
+    dress(p.char,style);
     this.hud.toast && this.hud.toast('Outfit #' + (p.colorIndex + 1));
   }
-  toggleCap() { this.profile.equip('cap', !this.profile.data.equipped.cap); this.player.applyProfile(this.profile); this.hud.toast(this.profile.data.equipped.cap ? 'Cap on' : 'Cap off'); }
-  toggleGlasses() { this.profile.equip('glasses', !this.profile.data.equipped.glasses); this.player.applyProfile(this.profile); this.hud.toast(this.profile.data.equipped.glasses ? 'Shades on' : 'Shades off'); }
+  toggleCap() { this.profile.equip('cap', !this.profile.data.equipped.cap); this.player.applyProfile(this.profile,'cap'); this.hud.toast(this.profile.data.equipped.cap ? 'Cap on' : 'Cap off'); }
+  toggleGlasses() { this.profile.equip('glasses', !this.profile.data.equipped.glasses); this.player.applyProfile(this.profile,'shades'); this.hud.toast(this.profile.data.equipped.glasses ? 'Shades on' : 'Shades off'); }
 
   damagePlayer(amount, fromEnemy) {
     if (this.godMode) return;
@@ -1609,6 +1654,8 @@ class Game {
     this._rawFrameDt = rawFrameDt;
     const dt = Math.min(rawFrameDt, .05);
     this.applyRemoteControllerInput();
+    if (this.vehicleSpawnMenuOpen) return;
+    if(this.state!=='playing' && this.seatPicker?.car)this.seatPicker.update(this.vehicles,this.player,false);
     if (this.state === 'playing') this.tickPlaying(dt);
     else if (this.state === 'menu') this.tickMenu(dt);
     else if (this.state === 'intro') { this.tickIntro(dt); this.renderFrame(dt); return; }
@@ -1679,14 +1726,16 @@ class Game {
     this.planeTimer -= dt;
     if (this.planeTimer <= 0) { this.planeTimer = 24 + Math.random() * 30; this.spawnPlane(); }
 
-    const driving = !!(this.vehicles && this.vehicles.driver);
+    let driving = !!(this.vehicles && this.vehicles.driver);
     const entering = !!(this.vehicles && this.vehicles._enterState);
-    const passenger = driving && this.vehicles.driver.activeSeat?.role !== 'driver';
+    let passenger = driving && this.vehicles.driver.activeSeat?.role !== 'driver';
 
     // Move kinematic gameplay objects first, then advance Rapier. Stepping
     // before movement made collision/query state trail player and vehicle transforms.
     if (driving || entering) {
       this.vehicles.update(dt, this.input, this.player);
+      driving=!!this.vehicles.driver;
+      passenger=driving && this.vehicles.driver.activeSeat?.role!=='driver';
     } else {
       this.player.update(dt, this.input);
     }
@@ -1698,7 +1747,8 @@ class Game {
     if (this.vehicles) {
       this.vehicles.syncDynamicBodies(dt, this.physics?.getInterpolationAlpha?.() ?? 1);
       this.vehicles.updateTraffic(dt);
-      if (this.vehicles.driver) {
+      if (this.vehicles._enterState) this.vehicles.updateDoorCamera(dt,this.player);
+      else if (this.vehicles.driver) {
         this.vehicles.updateChaseCamera(dt, this.input, this.player);
         if (this.audio && this.audio.updateVehicleEngine) {
           this.audio.updateVehicleEngine(
@@ -1752,12 +1802,13 @@ class Game {
     // vehicle enter/exit prompt
     const vpEl = document.getElementById('vehicle-prompt');
     if (vpEl) {
-      const near = !driving && this.player.onGround && !this.player.skydive && this.vehicles && this.vehicles.nearest(this.player.pos.x, this.player.pos.z, 4.5);
-      vpEl.classList.toggle('hidden', !near && !driving);
+      this.seatPicker.update(this.vehicles,this.player,!driving && !entering && this.player.onGround &&
+        !this.player.skydive && !this.player.climbing && !this.transitMenuOpen && !this.civilians?.currentConversation);
+      vpEl.classList.toggle('hidden', entering || !driving);
       if (driving) vpEl.textContent = passenger
         ? 'PASSENGER · PRESS [E] TO EXIT'
         : 'PRESS [E] TO EXIT · [↑/W] DRIVE · [↓/S] BRAKE+REVERSE · [←→/AD] STEER · [SPACE] HANDBRAKE';
-      else if (near) vpEl.textContent = 'PRESS [E] TO ENTER ' + near.kind.toUpperCase();
+
     }
 
     this.nearTransit = null;
@@ -1804,7 +1855,8 @@ class Game {
     }
 
     this.updateAmbient(dt);
-    if (!this.player.skydive && !driving) {
+    if (driving || entering || this.player.skydive) this.weapons.rig.visible = false;
+    if (!this.player.skydive && !driving && !entering) {
       const hittables = this._hittableBuffer;
       hittables.length = 0;
       for (const enemy of this.enemyMgr.enemies) hittables.push(enemy);
@@ -1818,8 +1870,9 @@ class Game {
       const origin = this.player.pos;
       const forward = new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
       let target = null;
-      let nearestDistance = 1.45;
-      for (const enemy of this.enemyMgr.enemies) {
+      let nearestDistance = 1.22;
+      const shoulder = origin.clone().add(new THREE.Vector3(0, 1.3, 0));
+      for (const enemy of this._hittableBuffer) {
         if (!enemy?.alive || !enemy.pos) continue;
         const delta = new THREE.Vector3(
           enemy.pos.x - origin.x, 0, enemy.pos.z - origin.z,
@@ -1827,14 +1880,17 @@ class Game {
         const distance = delta.length();
         if (distance < 0.12 || distance > nearestDistance
           || Math.abs((enemy.pos.y || 0) - origin.y) > 1.1) continue;
-        if (delta.normalize().dot(forward) < 0.25) continue;
+        if (delta.normalize().dot(forward) < .7) continue;
+        const chest = enemy.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
+        if (this.world.losBlocked(shoulder, chest)) continue;
         target = enemy;
         nearestDistance = distance;
       }
       if (target) {
+        this.audio.impact();
         const damage = 24;
         const killed = target.takeDamage(damage, false);
-        if (killed) this._onWeaponKill(target, false, { name: 'Fists', id: 'melee' });
+        if (killed && !target.civilian) this._onWeaponKill(target, false, { name: 'Fists', id: 'melee' });
         const impact = target.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
         this.fx.burst(impact, 7, new THREE.Color(1, 0.55, 0.16), 2.4, 0.45, 0.55, 1.1);
       }
@@ -1858,7 +1914,7 @@ class Game {
 
     const spread = (this.weapons.def.spreadHip * (1 - this.weapons.adsT) + this.weapons.def.spreadAds * this.weapons.adsT) * 900 + 8;
     this.hud.setCrosshairSpread(driving ? 0 : (this.weapons.adsT > .7 ? 2 : spread));
-    const showCrosshair = !this.player.skydive && !driving && this.weapons.adsT > 0.3;
+    const showCrosshair = !this.player.skydive && !driving && !entering && this.weapons.adsT > 0.3;
     document.getElementById('crosshair').style.opacity = showCrosshair ? Math.min(1, (this.weapons.adsT - 0.3) * 2.5) : 0;
     this.hud.setStance(driving
       ? (passenger
@@ -2242,6 +2298,7 @@ class Game {
       preserveDrawingBuffer: false,
       alpha: false,
     });
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

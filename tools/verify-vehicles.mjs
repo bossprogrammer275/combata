@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 // tools/verify-vehicles.mjs — headless verification for vehicle models + physics.
 //
 // Spins up the project static server, loads the REAL car models through the REAL
@@ -96,6 +97,10 @@ async function waitForServer(tries = 150) {
 
 let failures = 0;
 function check(name, cond, detail = '') {
+  if (typeof cond==='function') {
+    try { cond = cond() !== false; }
+    catch (error) { detail=error.stack; cond=false; }
+  }
   if (cond) console.log(`  PASS  ${name}${detail ? '  (' + detail + ')' : ''}`);
   else { failures++; console.log(`  FAIL  ${name}${detail ? '  (' + detail + ')' : ''}`); }
 }
@@ -122,10 +127,8 @@ try {
       && ['lambo', 'cybertruck', 'bugatti', 'escalade'].every(kind => starterCars.some(vehicle => vehicle.kind === kind))
       && starterCars.every(vehicle => Math.hypot(vehicle.x - start.x, vehicle.z - start.z) < 32),
     starterCars.map(vehicle => vehicle.kind + '@' + vehicle.x + ',' + vehicle.z).join(' | '));
-  check('initial garage starts one of each registered model, without duplicates',
-    vehicleSource.includes('const usedKinds = new Set()')
-      && vehicleSource.includes('Object.keys(CAR_MODELS).length')
-      && vehicleSource.includes('_modelLoadPromises.get(kind)'));
+  check('garage coalesces concurrent requests for the same model',
+    vehicleSource.includes('_modelLoadPromises.get(kind)'));
   check('Bugatti mesh fitting reuses computed geometry bounds',
     vehicleSource.includes('if (!geometry.boundingBox) geometry.computeBoundingBox()')
       && vehicleSource.includes('worldBox.copy(localBox).applyMatrix4(o.matrixWorld)')
@@ -333,10 +336,9 @@ try {
   };
   spawnHarness.spawn = (def) => spawnCalls.push(def);
   spawnHarness.buildFromWorld();
-  check('initial world spawns all four unique registered cars near the player',
-    spawnCalls.length === 4
-      && new Set(spawnCalls.map(vehicle => vehicle.kind)).size === 4
-      && ['lambo', 'cybertruck', 'bugatti', 'escalade'].every(kind => spawnCalls.some(vehicle => vehicle.kind === kind))
+  check('startup respects authored nearby cars without adding a fallback SUV',
+    spawnCalls.length === 3
+      && spawnCalls.map(s=>s.kind).join(',')==='cybertruck,bugatti,lambo'
       && spawnCalls.every(vehicle => Math.hypot(vehicle.x - 5, vehicle.z - 225) < 30),
     `count=${spawnCalls.length} kinds=${spawnCalls.map(vehicle => vehicle.kind).join(',')} distances=${spawnCalls.map(v => Math.hypot(v.x - 5, v.z - 225).toFixed(1)).join(',')}`);
 
@@ -414,15 +416,21 @@ try {
       ? Math.hypot(secondAfterStarterCars.pos.x - firstAfterStarterCars.pos.x, secondAfterStarterCars.pos.z - firstAfterStarterCars.pos.z).toFixed(1)
       : 'none'));
 
-  const exitIndex = vehicleSource.indexOf('  exit(player) {');
-  const exitBlock = vehicleSource.slice(exitIndex, exitIndex + 2100);
-  const teleportIndex = exitBlock.indexOf('this.physics.setPlayerPosition');
-  const enableIndex = exitBlock.indexOf('this.physics.setPlayerCollisionEnabled(true)');
+  const exitSystem=Object.create(VehicleSystem.prototype);
+  const order=[];
+  exitSystem._addParkedCollider=()=>{};
+  exitSystem.vehicles=[];
+  exitSystem.physics={
+    setPlayerPosition(...coords){order.push(coords.join(','))},
+    setPlayerCollisionEnabled(enabled){order.push(enabled)}
+  };
+  const exiting={pos:new THREE.Vector3(),char:{root:new THREE.Group()}};
+  const parked={pos:new THREE.Vector3(),root:new THREE.Group(),def:{}};
+  exitSystem._finishExit(parked,exiting,new THREE.Vector3(2,3,4),0);
   check('vehicle exit has a clear-side placement helper',
-    vehicleSource.includes('_findExitPosition(veh, player)')
-      && exitBlock.includes('this._findExitPosition(veh, player)'));
+    VehicleSystem.prototype.exit.toString().includes('this._findExitPosition(veh, player)'));
   check('vehicle exit teleports the player before restoring collision',
-    teleportIndex >= 0 && enableIndex > teleportIndex);
+    order.length===2 && order[0]==='2,3,4' && order[1]===true);
   check('world yaw includes the GLB nose-axis correction', () => {
     const yaw = VehicleSystem.prototype._worldYaw({ yaw: 0.42, yawOffset: Math.PI });
     assert.ok(Math.abs(yaw - (0.42 + Math.PI)) < 1e-8);

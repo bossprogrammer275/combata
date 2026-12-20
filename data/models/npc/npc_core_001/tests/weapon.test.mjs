@@ -1,13 +1,14 @@
 // Headless numeric verification of the gun <-> no gun system on the real rig + real AK model.
 import fs from 'fs';
+import assert from 'node:assert/strict';
 import { THREE, loadFBX, loadGLB } from '../tools/node-shims.mjs';
 import { NPCRig } from '../npc-interaction/rig.js';
 import { WeaponSystem, buildGun } from '../npc-interaction/weapon.js';
 import { CLIP_FILES, LOCO } from '../npc-interaction/profile.js';
-const root = new URL('..', import.meta.url).pathname; const dir = root + 'npc_core_001/animations/';
+const root = new URL('..', import.meta.url).pathname; const dir = root + 'animations/';
 const model = loadFBX(dir + 'Idle.fbx'); const rig = new NPCRig(model);
 for (const [role, f] of Object.entries(CLIP_FILES)) rig.addClip(role, f === 'Idle' ? model.animations[0] : loadFBX(dir + f + '.fbx').animations[0], { stripXZ: true });
-const calib = JSON.parse(fs.readFileSync(root + 'calibration/ak47.calib.json')); const gltf = await loadGLB(root + 'models/ak47.glb');
+const calib = JSON.parse(fs.readFileSync(root + 'calibration/ak47.calib.json')); const gltf = await loadGLB(root + 'models/' + calib.source);
 const gun = buildGun(gltf.scene, calib); const ws = new WeaponSystem(rig, gun, calib);
 const mm = x => (x * 1000).toFixed(2) + ' mm';
 function frame(dt, tIdle) {
@@ -41,3 +42,19 @@ ws.tick(0); const lay = [{ role: 'idle', time: idleT, weight: 1 }]; rig.samplePo
 let worst = 0, wn = ''; for (const n of Object.keys(rig.bones)) { const d = rig.pos(n).distanceTo(refNow[n]); if (d > worst) { worst = d; wn = n; } }
 console.log('AFTER UNEQUIP: state', ws.state, '| worst bone deviation from pure Idle pose:', mm(worst), '(' + wn + ')');
 const sl = ws.slingPose(); console.log('gun on sling: grip anchor to sling socket distance', mm(ws.anchorWorld('grip').distanceTo(sl.p)));
+
+// Check actual skinned vertices. Testing only the virtual anchors missed a
+// frame-order bug where the anchors lined up but the mesh was 19 cm away.
+const bounds = new THREE.Box3(), point = new THREE.Vector3();
+const inverse = ws.gunWorld.clone().invert();
+gun.traverse(mesh => {
+  if (!mesh.isMesh) return;
+  for (let i=0; i<mesh.geometry.attributes.position.count; i++) {
+    mesh.getVertexPosition(i,point);
+    bounds.expandByPoint(point.applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse));
+  }
+});
+assert.ok(Math.abs(bounds.max.z - ws.anchors.muzzle.z) < .002);
+assert.ok(Math.abs(bounds.min.z - ws.anchors.buttPad.z) < .002);
+assert.ok(Math.abs(bounds.getCenter(point).x) < .01);
+assert.ok(worstR < .003 && worstL < .01);

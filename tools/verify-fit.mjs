@@ -1,0 +1,145 @@
+// Reproducible asset-stage tests. Run against npm start. World collisions
+// and the full Rapier update loop are covered by verify-gameplay.mjs.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { variation } from '../js/wardrobe.js';
+const profiles = new Set(Array.from({ length: 10000 }, (_, i) => JSON.stringify(variation(i))));
+assert.equal(profiles.size, 10000);
+const dir = process.env.SHOTS || 'artifacts/fit';
+await mkdir(dir, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || undefined,
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.route('**/fit-test', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<script type="importmap">{"imports":{"three":"./js/lib/three.module.js","three-mesh-bvh":"./js/lib/three-mesh-bvh.module.js"}}</script><body>',
+    }),
+  );
+  await page.goto(new URL('/fit-test', process.env.BASE || 'http://localhost:3000').href);
+  const kinds = await page.evaluate(async () => {
+    const T = await import('three');
+    const { Player } = await import('./js/player.js');
+    const { VehicleSystem, CAR_MODELS } = await import('./js/vehicles.js');
+    const { gripPoint } = await import('./js/vehicle-rig.js');
+    const { variation, dress } = await import('./js/wardrobe.js');
+    const world = {
+      groundHeightAt: () => 0,
+      colliderAt: () => false,
+      colliders: [],
+      addCollider: () => null,
+    };
+    const scene = new T.Scene(),
+      cam = new T.PerspectiveCamera(36, 1.5, 0.025, 80);
+    const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.localClippingEnabled = true;
+    renderer.setSize(720, 480);
+    scene.background = new T.Color(0xabb7c4);
+    scene.add(new T.HemisphereLight(0xfffaff, 0xc2bdab, 1.7));
+    const sun = new T.DirectionalLight(0xffecd5, 2);
+    sun.position.set(3, 6, 4);
+    scene.add(sun);
+    const p = new Player(cam, world, {}),
+      v = new VehicleSystem(scene, world, cam, {});
+    const c = p.char,
+      w = await c.weaponReady;
+    scene.add(c.root);
+    p.pos.set(0, 0, 0);
+    p.onGround = true;
+    p.bodyYaw = p.yaw = -Math.PI;
+    p.syncCharacter();
+    function tick(n, input = {}) {
+      for (let i = 0; i < n; i++) v.update(1 / 60, input, p);
+    }
+    function photo() {
+      renderer.render(scene, cam);
+      return renderer.domElement.toDataURL('image/jpeg', 0.96).split(',')[1];
+    }
+    Object.assign(window, { T, cam, p, c, w, v, scene, tick, photo, gripPoint, variation, dress, renderer });
+    return Object.keys(CAR_MODELS);
+  });
+  async function shot(name) {
+    const data = await page.evaluate(() => photo());
+    assert.ok(data.length > 5000);
+    await writeFile(dir + '/' + name + '.jpg', Buffer.from(data, 'base64'));
+  }
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(async (i) => {
+      const { caps } = await import('./js/wardrobe.js');
+      const options = variation(i * 11 + 2);
+      options.hat = caps[i];
+      options.build = i === 0 ? 1 : options.build;
+      dress(c, options);
+      c.update(0.1);
+      cam.position.set(0.73, 1.16, 2.94);
+      cam.lookAt(0, 0.88, 0);
+    }, i);
+    await shot('look-' + i);
+  }
+  for (const kind of kinds) {
+    const result = await page.evaluate(async (kind) => {
+      dress(c, {});
+      const car = (window.car = await v.spawn({ kind, x: 0, z: 0, ry: Math.PI }));
+      const { rig } = w;
+      let worst = 0;
+      const seats = car.interactionAnchors.seats;
+      const positions = [];
+      for (const seat of seats) {
+        p.pos.copy(car.root.localToWorld(seat.anchors.entry.clone()));
+        if (!v.enter(car, p, seat.id)) throw Error('Unavailable ' + seat.id);
+        tick(190);
+        if (v.driver !== car || car.activeSeat.id !== seat.id) throw Error('Wrong seat ' + seat.id);
+        const hip = car.root.worldToLocal(rig.pos('Hips'));
+        if (hip.distanceTo(seat.anchors.occupant) > 0.005 || positions.some((o) => o.distanceTo(hip) < 0.24))
+          throw Error('Seat overlap ' + seat.id);
+        positions.push(hip);
+        if (seat.role === 'driver') {
+          for (const turn of [0, -1, 1]) {
+            tick(55, { right: turn });
+            for (const sign of [-1, 1]) {
+              const palm = rig.palm(sign === 1 ? 'Left' : 'Right');
+              worst = Math.max(worst, palm.distanceTo(gripPoint(car, sign)));
+            }
+          }
+        } else {
+          tick(10, { right: 1, forward: 1 });
+          if (car.speed || c._poseMode !== 'sit_idle') throw Error('Passenger input leaked');
+          for (const side of ['Left', 'Right']) {
+            const away = rig.palm(side).distanceTo(car.root.localToWorld(car.fit.wheel.clone()));
+            if (away < 0.42) throw Error('Passenger hand near wheel ' + seat.id);
+          }
+        }
+        if (!v.exit(p)) throw Error('Cannot exit ' + seat.id);
+        tick(150);
+        if (v.driver || c.root.parent !== scene || c.model.scale.x < 0) throw Error('Failed exit ' + seat.id);
+      }
+      p.pos.copy(car.root.localToWorld(car.interactionAnchors.entry.clone()));
+      v.enter(car, p);
+      tick(180);
+      v.toggleInteriorView();
+      tick(55, { right: 1 });
+      for (let i = 0; i < 45; i++) v.updateChaseCamera(0.05, {}, p);
+      return { kind, seats: seats.length, worstPalmErrorMm: worst * 1000 };
+    }, kind);
+    console.log(result);
+    await shot(kind + '-wheel');
+    assert.ok(result.worstPalmErrorMm < 6, kind);
+    await page.evaluate(() => {
+      v.resetOccupant(p);
+      scene.remove(car.root);
+    });
+  }
+  assert.deepEqual(errors, []);
+  console.log('All seat, steering and wardrobe checks passed');
+} finally {
+  await browser.close();
+}

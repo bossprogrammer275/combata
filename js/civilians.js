@@ -1,4 +1,7 @@
+import { variation } from './wardrobe.js';
+import { dress, preferences } from "./appearance.js";
 import * as THREE from "./lib/three.module.js";
+import { findCrossing } from './npc-system/crossing.js';
 import { NpcInstance, preloadNpcBase, preloadNpcAnimations } from "./npc-system/npc-instance.js";
 import { NPC_SYSTEM_CONFIG as C, NPC_DEFAULT_ROUTES } from "./npc-system/profile-registry.js";
 
@@ -63,6 +66,7 @@ export class Civilian {
     this._traversal = null;
     this.traversalCooldown = 0;
     this.ch = new NpcInstance(C.defaultProfile);
+    this.ch.wardrobeId=manager.wardrobeIndex++;
     this.root = this.ch.root;
     this.root.name = "NPC_Core_Civilian";
     this.root.position.copy(this.pos);
@@ -73,7 +77,10 @@ export class Civilian {
     this.body = manager.physics?.createNpcController(this.pos.x, this.pos.y, this.pos.z, {
       radius: P.radius, height: P.height, stepHeight: P.stepHeight
     }) || null;
-    this.ready = this.ch.ready.then(() => this.ch.play("idle"));
+    this.ready = this.ch.ready.then(() => {
+      dress(this.ch,{...variation(this.ch.wardrobeId),...preferences("npc")});
+      return this.ch.play("idle");
+    });
   }
 
   _releaseObject() {
@@ -100,7 +107,7 @@ export class Civilian {
 
   fleeFrom(source, radius = P.fleeRadius) {
     if (!this.alive || !source || this.pos.distanceTo(source) > radius) return;
-    if (this.fleeT <= 0) this.fleeFromPos = source.clone();
+    this.fleeFromPos = source.clone();
     this._releaseObject();
     this.interactionT = 0;
     if (this.manager.currentConversation === this) this.manager.closeConversation();
@@ -165,6 +172,8 @@ export class Civilian {
     if (!this.alive) return false;
     this.hp -= Math.max(0, Number(amount) || 0);
     if (this.hp <= 0) {
+      if (this._traversal) this._finishTraversal(true);
+      this.ch.cancelInteraction();
       this.alive = false;
       this.deathT = 0;
       this.state = "dead";
@@ -176,7 +185,9 @@ export class Civilian {
       this.manager.onCasualty?.(this);
       return true;
     }
-    this.fleeFrom(this.manager.lastDamageSource || this.manager.playerPosition(), 22);
+    this.fleeFrom(this.manager.lastDamageSource || this.manager.playerPosition(), Infinity);
+    this.hitTime = .34;
+    this.ch.play('hit_reaction', { loop: false, restart: true });
     return false;
   }
 
@@ -257,19 +268,14 @@ export class Civilian {
   _tryStartTraversal(direction) {
     if (this._traversal || this.traversalCooldown > 0 || !this.world?.findTraversalCandidateHit) return false;
     const heading = direction?.lengthSq?.() > 0.02 ? Math.atan2(-direction.x, -direction.z) : this.yaw;
-    const hit = this.world.findTraversalCandidateHit(this.pos, heading, 1.55);
-    const candidate = hit?.candidate;
-    if (!hit || !candidate?.accepted || candidate.requiresReview) return false;
-    let assetRoot = candidate.node || null;
-    while (assetRoot && !assetRoot.userData?.npcInteractionAssetUrl) assetRoot = assetRoot.parent;
-    const assetUrl = assetRoot?.userData?.npcInteractionAssetUrl || '';
-    if (!assetRoot || !/(hedge[.]glb|fence[^/]*[.]glb)$/i.test(assetUrl)) return false;
+    const crossing = findCrossing(this.world, this.pos, heading, P.radius);
+    if (!crossing) return false;
     const state = { imported: true, ready: false, failed: false, lastSafePosition: this.pos.clone(), resumeState: this.state };
     this._traversal = state;
     this.velocity.set(0, 0, 0);
     this.desired.set(0, 0, 0);
     this.state = 'climb';
-    this.ch.playInteraction(assetRoot, { action: 'cross' }, this.pos)
+    this.ch.playInteraction(null, { crossing }, this.pos)
       .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })
       .catch(() => { if (this._traversal === state) { state.ready = true; state.failed = true; } });
     return true;
@@ -447,6 +453,11 @@ export class Civilian {
     }
     this.traversalCooldown = Math.max(0, this.traversalCooldown - d);
     if (this._traversal) return this._updateTraversal(d);
+    if (this.hitTime > 0) {
+      this.hitTime -= d;
+      this.ch.update(d);
+      return false;
+    }
     const player = context.player;
     const playerDistance = player ? this.pos.distanceTo(player.pos) : Infinity;
 
@@ -607,6 +618,7 @@ export class Civilians {
     this.player = options.player || null;
     this.quality = options.quality || "medium";
     this.hud = options.hud || null;
+    this.wardrobeIndex=0;
     this.list = [];
     this.routes = [];
     this.onCasualty = null;
