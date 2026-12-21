@@ -207,6 +207,29 @@ function hinge(group, mesh, id, center, axis, angle) {
   pivot.add(mesh);
   group.add(pivot);
 }
+// The RoAZ export places an opaque duplicate of the windscreen inside
+// the exterior glass. Remove only those tall front quads from the cabin
+// draw list. Keep the dashboard, pillars, visor and skinned wheel intact.
+function clearBusWindscreen(mesh) {
+  if (mesh.material.name !== 'Roaz5236_Interior') return;
+  const g = mesh.geometry;
+  const points = [];
+  const point = new V();
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+    points.push(point.z > 5.8 && point.y > 1.35 && point.y < 2.55 ? point.y : 0);
+  }
+  const visible = [];
+  const index = g.index?.array;
+  for (let i = 0; i < (index?.length ?? points.length); i += 3) {
+    const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2;
+    if (points[a] && points[b] && points[c] &&
+        Math.max(points[a], points[b], points[c]) - Math.min(points[a], points[b], points[c]) > 1) continue;
+    visible.push(a, b, c);
+  }
+  g.setIndex(visible);
+}
+
 export function buildImport(scene, kind) {
   const root = new T.Group(),
     bus = kind === 'bus',
@@ -230,6 +253,7 @@ export function buildImport(scene, kind) {
     if (m.isMesh) meshes.push(m);
   });
   for (const m of meshes) {
+    if (bus) clearBusWindscreen(m);
     const wheel = /^(BusWheel|Wheels?)$/i.test(m.material.name);
     const doors = /^Back_door_[12]_/.test(m.name);
     const hood = kind === 'van' && /Body_exterior_1/.test(m.material.name);
@@ -422,8 +446,8 @@ export function fitImport(v, model) {
   Object.assign(v.baseInteriorCamera, {
     height: hip.y + 0.59,
     side: hip.x,
-    forward: hip.z + 0.09,
-    lookPitch: -8,
+    forward: hip.z + (bus ? .012 : .09),
+    lookPitch: bus ? -16 : bike || heli ? -12 : -8,
     fov: 86,
   });
   const pivot = model.getObjectByName(bus ? 'SteeringWheel_07' : bike ? 'bars' : 'steering');

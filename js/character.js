@@ -53,7 +53,11 @@ async function ensureLoaded() {
     throw error;
   }
 }
-ensureLoaded().catch((error) => console.error('[Character] npc_core_001 preload failed:', error));
+// Start relative URL downloads early in the browser. Importing Player for
+// a headless collision check does not need to fetch the character assets.
+if (typeof document !== 'undefined') {
+  ensureLoaded().catch((error) => console.error('[Character] npc_core_001 preload failed:', error));
+}
 
 
 
@@ -336,20 +340,25 @@ export class Character {
       }
     }else this._stride=null;
     if (runtime?.weaponSystem) {
-      if (!this._armPose) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand']
-        .map(name => [runtime.rig.bone(name), new THREE.Quaternion()]);
+      this._armPose ??= this._poseBones(runtime.rig);
       for (const [bone, q] of this._armPose) q.copy(bone.quaternion);
       runtime.updateWeapon(dt, { sampleBase: false });
     }
+  }
+
+  // The mixer skips unchanged tracks. Restore every procedurally posed
+  // joint, including the fingers, before driving, exiting or changing clips.
+  _poseBones(rig) {
+    return Object.entries(rig.bones)
+      .filter(([name]) => /^(Spine|(Left|Right)(Arm|ForeArm|Hand.*|UpLeg|Leg|Foot))$/.test(name))
+      .map(([, bone]) => [bone, new THREE.Quaternion()]);
   }
 
   sampleSeat(clip, progress, seated, blend, elapsed=0) {
     if(this._stride)for(const [bone,q] of this._stride)bone.quaternion.copy(q);
     this._stride=null;
     if (this._armPose) for (const [bone,q] of this._armPose) bone.quaternion.copy(q);
-    if (!this._armPose || this._armPose.length<13) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand',
-      'LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','Spine']
-      .map(name=>[this.interactionRuntime.rig.bone(name),new THREE.Quaternion()]);
+    this._armPose ??= this._poseBones(this.interactionRuntime.rig);
     for (const [key,action] of Object.entries(this._actions)) {
       const weight = key===clip ? 1-blend : key===seated ? blend : 0;
       if (weight) {

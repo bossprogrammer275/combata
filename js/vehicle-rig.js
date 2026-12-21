@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { fitGrip, controlPalm } from './control-grips.js';
 import { mergeGeometries } from './utils/BufferGeometryUtils.js';
 
 // Bake rigid subassemblies once per asset, before spawning any instances.
@@ -285,8 +286,15 @@ export function sampleCabin(v, player, state, progress, audio) {
   c.root.position.add(anchor.sub(worldHip));
   c.root.updateWorldMatrix(true, true);
   const bike=v.kind==='bike';
-  if(v.activeSeat.role==='driver' && v.kind!=='bugatti'){
-    rig.bone('Spine').rotateX(bike ? .43 : v.flight ? .41 : .16);
+  if (v.activeSeat.role === 'driver') {
+    // Follow the rising hand with the shoulders without moving the hips.
+    const wheel = v.steeringWheel;
+    const steering = wheel?.maxAngleRad ? wheel.angle / wheel.maxAngleRad : 0;
+    const turn = Math.abs(steering);
+    const lean = v.kind === 'bugatti' ? .04 + .26 * turn : v.kind === 'van' ? .16 + .21 * turn : .16;
+    rig.bone('Spine').rotateX(bike ? .43 : v.flight ? .41 : lean);
+    if (v.kind === 'bugatti' || v.kind === 'van')
+      rig.bone('Spine').rotateY(-.24 * steering);
     rig.bone('Spine').updateMatrixWorld(true);
   }
   const facing=reverse?-1:1;
@@ -325,9 +333,10 @@ export function sampleCabin(v, player, state, progress, audio) {
       const flat = v.root.getWorldQuaternion(new T.Quaternion()).multiply(rotation).multiply(c.flatShoes[foot]);
       rig.setWorldQuaternion(foot, flat, blend);
       if (v.activeSeat.role === 'driver') {
-        const contact = gripPoint(v, sign);
         const pole = hip.clone().add(vec(sign * 0.34, 0.02, 0.08));
         v.root.localToWorld(pole);
+        if (fitGrip(v, rig, sign, pole, blend)) continue;
+        const contact = gripPoint(v, sign);
         // Rotate the grip with the column. Solve the wrist once using the
         // rotated palm offset so the fingers travel around the rim too.
         const bone = hand + 'Hand';
@@ -357,13 +366,8 @@ export function sampleCabin(v, player, state, progress, audio) {
 // Targets live on the actual rim and therefore include column tilt, pivot
 // rotation, suspension and chassis roll. Use the same transform as rendering.
 export function gripPoint(v, sign) {
-  if(v.flight) {
-    // Grip locations in the control pivots' local frames.
-    if(sign>0)return v.flight.collective.localToWorld(vec(0,.335,.257));
-    return v.flight.cyclic.localToWorld(vec(0,.745,.17));
-  }
-  if(v.kind==='bike' && v.steeringWheel)return v.steeringWheel.pivot.localToWorld(vec(sign*.225,.016,-.033));
-  if(v.kind==='bus' && v.steeringWheel)return v.steeringWheel.pivot.localToWorld(vec(sign*.19,.02,-.082));
+  const palm = controlPalm(v, sign);
+  if (palm) return palm;
   const radius = v.fit.radius || 0.16;
   const local = vec(sign * radius * Math.cos(0.18), radius * Math.sin(0.18), -0.025);
   if (v.fit.column) return v.steeringWheel.pivot.localToWorld(local);

@@ -38,6 +38,16 @@ The workshop saves to the current browser. **Save finish** applies the finish to
 - Register additional bench and staircase placements with their calibrated approach and seat locations in `js/prop-actions.js`. Broad surfaces require a clear standing footprint. Thin obstacles require a safe landing on the far side.
 - Add a new paint material or texture mask to `js/appearance.js`. Keep tyres, window glass and interior surfaces separate from painted regions.
 
+## Hand and clothing calibration
+
+The wrist and finger poses in `js/control-grips.js` are specific to the current vehicles and `npc_core_001`. Measure the wrist in millimetres in the rotating pivot's frame. Record an XYZW wrist quaternion and a thumb rotation vector in radians. For each finger from index to pinky, record three absolute angles in degrees from hand-local +Y toward +Z. Seat a driver with the production mesh and test both steering limits. The bus uses a skinned wheel bone. The helicopter has separate cyclic and collective pivots. Passengers use thigh targets.
+
+For the rifle, `grips` in `ak47.calib.json` stores weapon-local wrist orientations and parent-relative finger rotations. The two palm anchors remain in metres. Check the pose during recoil and steep aim before accepting a new fit. The skin coverage mask in `js/wardrobe.js` follows the supplied long sleeves, collar and trousers. Re-measure it when replacing that suit or changing sleeve lengths.
+
+## World asset inventory
+
+Run `node tools/audit-world-assets.mjs test` to check the current test scene, or omit the name for all authored worlds. The JSON inventory distinguishes catalogue entries from files directly used by a saved scene. It checks placed models, bridge assemblies and external glTF textures and buffers. The command exits with status 1 when a selected world references a missing source or dependency. Procedural assets loaded by code still need a browser smoke test.
+
 ## Driving checks
 
 The gauge shows road speed, gear and the average rendered FPS over the last sampling window. The simulation runs tyre and suspension calculations at 120 Hz. Driving can catch up to 200 ms per rendered frame. A longer stall drops excess time so resuming a background tab does not launch the car across the map.
@@ -48,4 +58,4 @@ Run `npm run test:vehicles` to compare the four road vehicles on a flat test sur
 
 Run `npm run test:npc`, `npm run test:test-world`, `npm run test:asset-calibration` and `npm run test:vehicles` for the headless checks. Run `node data/models/npc/npc_core_001/tests/weapon.test.mjs` for the real rifle and skeleton.
 
-With the server running, `npm run test:flight` checks the workshop, spawning, flight controls, grip, landing and rotor shutdown. `npm run test:gameplay` steps the actual game and Rapier in Chromium. `npm run test:interactions` covers the bench, ladder, stairs, bus, panels, collisions, motorcycle and flight. `npm run test:fit` isolates the models, renders wardrobe and cockpit samples, checks seat separation and tests both steering limits. Use the Playwright browser or set `CHROMIUM` to the system browser executable. The optional `BASE` and `SHOTS` environment variables select the server and capture folder. Inspect the images for intersections as well as the numerical results. Palm targets measure contact points, not every fingertip. Software WebGL timings do not predict device frame rates.
+With the server running, `npm run test:flight` checks the workshop, spawning, flight controls, grip, landing and rotor shutdown. `npm run test:gameplay` steps the actual game and Rapier in Chromium. `npm run test:interactions` covers the bench, ladder, stairs, bus, panels, collisions, motorcycle and flight. `npm run test:fit` isolates the models, renders wardrobe and cockpit samples, checks seat separation and tests both steering limits. Use the Playwright browser or set `CHROMIUM` to the system browser executable. The optional `BASE` and `SHOTS` environment variables select the server and capture folder. Inspect the images for intersections as well as the numerical results. The fit test also checks intersections between the skinned hand triangles and the moving control surfaces across three body builds. It measures the nearest point on each digit, with limits of 2 mm for vehicles and 5 mm for the rifle. These samples cannot rule out clipping throughout a continuous animation. Software WebGL timings do not predict device frame rates.

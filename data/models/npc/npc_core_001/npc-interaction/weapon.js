@@ -55,6 +55,21 @@ export class WeaponSystem {
     this.reloading = false; this.recoil = 0; this.onChange = null; this.stance = 'stand';
     this.hand = { p: new THREE.Vector3(...calib.handheld.posBoneFrameM), q: new THREE.Quaternion(...calib.handheld.quatBoneFrame), bone: calib.handheld.bone };
     this.sling = { p: new THREE.Vector3(...calib.sling.posBoneFrameM), q: new THREE.Quaternion(...calib.sling.quatBoneFrame), bone: calib.sling.bone };
+    // Wrist in weapon space, fingers relative to their parents. Resolve
+    // once per character, since clones share calibration but never bones.
+    this.grips = {};
+    for (const [side, pose] of Object.entries(calib.grips || {})) {
+      const hand = side + 'Hand';
+      const wrist = new THREE.Quaternion(...pose.wrist).normalize();
+      const palm = rig.palm(side).sub(rig.pos(hand))
+        .applyQuaternion(rig.quat(hand).invert()).applyQuaternion(wrist);
+      const anchor = side === 'Right' ? this.anchors.grip : this.anchors.foregripPalm;
+      this.grips[side] = {
+        wrist, offset: anchor.clone().sub(palm),
+        fingers: Object.entries(pose.fingers).map(([name, rotation]) =>
+          [rig.bone(hand + name), new THREE.Quaternion(...rotation).normalize()]),
+      };
+    }
     this.aim = 1;
     this.pitch = this.aimYaw = 0;
     this._placeGun(this.slingPose());
@@ -143,6 +158,44 @@ export class WeaponSystem {
     return pose;
   }
 
+  // At steep aim angles the support wrist can go beyond arm's reach.
+  // For a fixed aim direction each arm constrains the weapon origin to a
+  // sphere. Project into their overlap before solving either arm, keeping
+  // both finger poses rigid relative to the same weapon.
+  _fitReach(p, q) {
+    const { rig } = this;
+    const reach = [];
+    for (const side of ['Left', 'Right']) {
+      const shoulder = rig.pos(side + 'Arm');
+      const elbow = rig.pos(side + 'ForeArm');
+      const radius = .999 * (elbow.distanceTo(shoulder) + elbow.distanceTo(rig.pos(side + 'Hand')));
+      const center = shoulder.sub(this.grips[side].offset.clone().applyQuaternion(q));
+      reach.push({ center, radius });
+    }
+    const delta = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) {
+      let changed = false;
+      for (const { center, radius } of reach) {
+        delta.subVectors(p, center);
+        if (delta.lengthSq() <= radius * radius + 1e-10) continue;
+        p.copy(center).add(delta.setLength(radius));
+        changed = true;
+      }
+      if (!changed) break;
+    }
+  }
+
+  _grasp(side, q, weight) {
+    const { rig } = this;
+    const pose = this.grips[side];
+    const hand = side + 'Hand';
+    const orientation = q.clone().multiply(pose.wrist);
+    rig.ik(hand, pose.offset.clone().applyMatrix4(this.gunWorld), { weight });
+    rig.setWorldQuaternion(hand, orientation, weight);
+    for (const [bone, rotation] of pose.fingers) bone.quaternion.slerp(rotation, weight);
+    rig.bone(hand).updateMatrixWorld(true);
+  }
+
   apply() {
     const rig = this.rig;
     rig.update();
@@ -157,9 +210,12 @@ export class WeaponSystem {
       const arc = new THREE.Vector3(-0.36, 0.105, 0).applyQuaternion(rig.root.quaternion);
       p.addScaledVector(arc, Math.sin(Math.PI * travel));
     }
-    const W = this._placeGun({ p, q });
+    if (this.armed && !this.reloading && this.grips.Left && this.grips.Right) this._fitReach(p, q);
+    this._placeGun({ p, q });
     const weight = this.busy ? Math.max(this.rightIK, this.handBlend) : 1;
-    if (weight > 0 && !this.reloading) {
+    if (weight > 0 && !this.reloading && this.grips.Right) {
+      this._grasp('Right', q, weight);
+    } else if (weight > 0 && !this.reloading) {
       // Preserve the grip orientation as the elbow bends.
       const wristQ = q.clone().multiply(this.hand.q.clone().invert());
       const delta = rig.palm('Right').sub(rig.pos('RightHand'))
@@ -167,7 +223,9 @@ export class WeaponSystem {
       rig.ik('RightHand', this.anchorWorld('grip').sub(delta), { weight });
       rig.setWorldQuaternion('RightHand', wristQ, weight);
     }
-    if (this.leftIK > 0) {
+    if (this.leftIK > 0 && this.grips.Left) {
+      this._grasp('Left', q, this.leftIK);
+    } else if (this.leftIK > 0) {
       const target = this.anchorWorld('foregripPalm');
       const result = rig.ikPalm('Left', target, { weight: this.leftIK });
       // At the limit of arm extension, move the support hand along the
@@ -178,7 +236,7 @@ export class WeaponSystem {
         rig.ikPalm('Left', target.addScaledVector(along, slide));
       }
     }
-    return W;
+    return this.gunWorld;
   }
   /** world position of an anchor on the gun right now (muzzle, rearSight, ...) - for aiming, tracers, muzzle flash */
   anchorWorld(name) { return this.anchors[name].clone().applyMatrix4(this.gunWorld); }

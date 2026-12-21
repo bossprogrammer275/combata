@@ -3,6 +3,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { verifyGrips } from './verify-grips.mjs';
 import { variation } from '../js/wardrobe.js';
 const profiles = new Set(Array.from({ length: 10000 }, (_, i) => JSON.stringify(variation(i))));
 assert.equal(profiles.size, 10000);
@@ -152,7 +153,12 @@ try {
       p.pos.copy(car.root.localToWorld(car.interactionAnchors.entry.clone()));
       v.enter(car, p);
       tick(180);
+      window.fullSkin = rig.skinned.find(mesh => mesh.name === 'baseobj').geometry;
+      window.headDetails = rig.skinned.map(mesh => mesh.visible);
       v.toggleInteriorView();
+      if (rig.skinned.find(mesh => mesh.name === 'teeth_baseobj')?.visible) throw Error('Mouth in cockpit');
+      const cockpit = rig.skinned.find(mesh => mesh.name === 'baseobj').geometry;
+      if (cockpit === fullSkin || cockpit.index.count >= fullSkin.index.count) throw Error('Cockpit skin missing');
       tick(55, { right: 1 });
       for (let i = 0; i < 45; i++) v.updateChaseCamera(0.05, {}, p);
       return { kind, minSole: Math.min(...soleOffsets), maxSole: Math.max(...soleOffsets), floors: seats.map(s => [s.floorSource, s.anchors.floor.y]), ankleError, seats: seats.length, worstPalmErrorMm: worst * 1000 };
@@ -163,6 +169,9 @@ try {
     assert.ok(result.minSole >= -0.002 && result.maxSole < 0.002, kind + " shoe clearance");
     await page.evaluate(() => {
       v.toggleInteriorView();
+      if (w.rig.skinned.some((mesh, i) => mesh.visible !== headDetails[i])) throw Error('Face visibility changed');
+      if (w.rig.skinned.find(mesh => mesh.name === 'baseobj').geometry !== fullSkin)
+        throw Error('Full head not restored on camera change');
       const { occupant, floor } = car.activeSeat.anchors;
       car.fit.model.visible = false;
       const mat = new T.Mesh(new T.BoxGeometry(0.6, 0.025, 1.1), new T.MeshStandardMaterial({ color: 0x404752 }));
@@ -179,6 +188,7 @@ try {
       scene.remove(car.root);
     });
   }
+  await verifyGrips(page);
   assert.deepEqual(errors, []);
   console.log('All seat, steering and wardrobe checks passed');
 } finally {

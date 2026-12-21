@@ -1,3 +1,4 @@
+import { cockpitSkin } from './wardrobe.js';
 import {walkBus,aisleCamera} from './bus.js';
 import {registerFleet,rigChironPanels,buildImport,cloneVehicle,cabin,fitImport,fly,advanceRotors} from './fleet.js';
 import { paintCar, preferences } from "./appearance.js";
@@ -3049,15 +3050,27 @@ export class VehicleSystem {
 
   _showDriverHead(visible) {
     // Keep arms on screen without putting the camera inside the face or cap.
-    const head=this._lastPlayerRef?.char?.interactionRuntime?.rig?.bone('Head');
-    if(!head)return;
-    if(!visible) {
-      this._headScale ??= head.scale.clone();
-      head.scale.setScalar(.001);
-    } else if(this._headScale) {
-      head.scale.copy(this._headScale);
-      this._headScale=null;
+    if (visible) {
+      if (!this._hiddenHead) return;
+      const { head, scale, body, geometry, details } = this._hiddenHead;
+      head.scale.copy(scale);
+      if (body) body.geometry = geometry;
+      for (const mesh of details) mesh.visible = true;
+      this._hiddenHead = null;
+      return;
     }
+    const rig = this._lastPlayerRef?.char?.interactionRuntime?.rig;
+    const head = rig?.bone('Head');
+    if (!head || this._hiddenHead) return;
+    const body = rig.skinned.find(mesh => mesh.name === 'baseobj');
+    // The face has separately skinned parts (including the mouth) which
+    // can stretch across the near plane. Preserve any hidden hairstyle.
+    const details = rig.skinned.filter(mesh => mesh.visible &&
+      /^(teeth_baseobj|high-polyobj|eyebrow001obj|eyelashes03|afro01obj)$/.test(mesh.name));
+    this._hiddenHead = { head, scale: head.scale.clone(), body, geometry: body?.geometry, details };
+    for (const mesh of details) mesh.visible = false;
+    if (body) body.geometry = cockpitSkin(body.geometry);
+    head.scale.setScalar(.001);
   }
 
   toggleInteriorView() {

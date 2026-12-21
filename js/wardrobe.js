@@ -90,14 +90,21 @@ function buildShape(mesh, suited) {
     cut.setXYZ(i, x + (x - axis) * 0.24 * flare, y, z + z * 0.16 * flare);
     jacket.setXYZ(i, x * (1 + 0.082 * waist), y - 0.026 * waist, z * (1 + 0.12 * waist));
   }
-  // The supplied suit covers the legs completely. Omit hidden skin
-  // triangles from this render copy, without changing the rig or the GLB.
-  // Bent knees can otherwise break through fitted trousers during falls.
+  // Only this long-sleeved suit uses the coverage mask. Work on its render
+  // copy in bind space so elbow, shoulder and knee bends cannot expose skin
+  // through the fabric. Leave an overlap inside each cuff and the collar.
   if (suited && mesh.name === 'baseobj' && !Array.isArray(mesh.material)) {
     const count = source.index?.count ?? position.count;
     const exposed = [];
     const index = i => source.index ? source.index.getX(i) : i;
-    const covered = i => position.getY(i) > .105 && position.getY(i) < 1.02 && Math.abs(position.getX(i)) < .31;
+    const covered = (i) => {
+      const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i);
+      if (y <= .105 || y >= 1.60) return false;
+      if (y > 1.435 && x < .092 && (z > .04 || y > 1.545)) return false;
+      // Both wrists angle forward and down in the source mesh. The fitted
+      // cuff ends at -0.011 along this axis, well past the covered forearm.
+      return x < .37 || .43 * x - .38 * y + .82 * z < -.048;
+    };
     for (let i = 0; i < count; i += 3) {
       const a = index(i), b = index(i + 1), c = index(i + 2);
       if (!covered(a) || !covered(b) || !covered(c)) exposed.push(a, b, c);
@@ -110,6 +117,30 @@ function buildShape(mesh, suited) {
   cache.set(source, geometry);
   return geometry;
 }
+// Compressing the head bone alone leaves a fan of neck-weighted face
+// triangles at the bottom of the cockpit. Only swap the render index on
+// the seated character. The animation rig and other instances stay intact.
+const cockpitSkins = new WeakMap();
+export function cockpitSkin(source) {
+  if (cockpitSkins.has(source)) return cockpitSkins.get(source);
+  const { position } = source.attributes;
+  const count = source.index?.count ?? position.count;
+  const index = i => source.index ? source.index.getX(i) : i;
+  const face = i => position.getY(i) > 1.49 && Math.abs(position.getX(i)) < .14;
+  const visible = [];
+  for (let i = 0; i < count; i += 3) {
+    const a = index(i), b = index(i + 1), c = index(i + 2);
+    if (!face(a) && !face(b) && !face(c)) visible.push(a, b, c);
+  }
+  const g = new T.BufferGeometry();
+  for (const [key, attribute] of Object.entries(source.attributes)) g.setAttribute(key, attribute);
+  g.morphAttributes = source.morphAttributes;
+  g.morphTargetsRelative = source.morphTargetsRelative;
+  g.setIndex(visible);
+  cockpitSkins.set(source, g);
+  return g;
+}
+
 function skin(mesh, options) {
   const mat = mesh.material;
   const tone = new T.Color(options.skin || '#74412b');
