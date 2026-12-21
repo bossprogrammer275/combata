@@ -188,5 +188,20 @@ export function stepVehiclePowertrain(state,tune,throttle,forwardSpeed,dt,surfac
       maxForward:max,gear:'—',rpm:0,engineLoad:Math.abs(t),powertrainType:'legacy'};
   }
   result.maxForward*=clamp(surfaceSpeedMultiplier,.35,1.05);
+  // W is a pedal request. Build torque over simulation time, release it
+  // immediately on braking, and taper drive as the governor takes over.
+  if (tune.road) {
+    if (Number(tune.limit)>=30) result.maxForward=Math.min(result.maxForward, Number(tune.limit)/3.6);
+    const factor = tune.mode === 'Comfort' ? .66 : tune.mode === 'Sport' ? 1.35 : 1;
+    const target = Math.sign(result.driveAcceleration);
+    const response = tune.road.response / factor;
+    state.pedal = target ? 1 - (1 - (state.direction === target ? state.pedal : 0)) * Math.exp(-step / response) : 0;
+    state.direction = target;
+    const ceiling = target < 0 ? tune.maxReverseSpeed : result.maxForward;
+    const cap = target < 0 ? tune.reverseAcceleration : tune.road.acceleration * factor;
+    const headroom = clamp((ceiling - speed*target) / (target < 0 ? 1 : 3),0,1);
+    result.driveAcceleration = target * Math.min(Math.abs(result.driveAcceleration), cap) * state.pedal * headroom;
+    result.driveDemand = state.driveDemand = Math.abs(result.driveAcceleration) / Math.max(.1,cap);
+  }
   return result;
 }

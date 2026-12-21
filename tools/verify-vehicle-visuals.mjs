@@ -245,7 +245,7 @@ try{
       entryStart.instant&&entryStart.actionDurations.exit>0
       &&entryStart.actionDurations.punch>0&&entryStart.actionDurations.sitting>0,
       JSON.stringify(entryStart.actionDurations));
-    const expectedSeats={bike:1,van:2,bugatti:2,bus:27,heli:2}[spec.kind];
+    const expectedSeats={bike:1,van:2,bugatti:2,bus:64,heli:2}[spec.kind];
     check(spec.kind+' exposes the expected model-specific seat layout',
       entryStart.seats.length===expectedSeats,
       'expected='+expectedSeats+' actual='+entryStart.seats.length);

@@ -1,7 +1,7 @@
 import * as T from 'three';
 const V = T.Vector3;
 const models = {
-  bus: ['city_bus_-_rigged__-5236', 12, Math.PI, 11200, 6.47, 2.19, 1.86, 0.56],
+  bus: ['scania_touring_2026', 14.853, 0, 17400, 7.75, 2.2, 1.85, 0.521],
   van: ['iveco_daily_van_2014', 6, 0, 2490, 3.8, 1.84, 1.84, 0.389],
   bike: ['motorcycle', 2.15, Math.PI, 218, 1.49, 0.36, 0.36, 0.294],
   heli: ['mh-6_little_bird_low_poly', 10.03, Math.PI * 0.75, 1060, 2, 1, 1, 0.25],
@@ -50,7 +50,11 @@ export function registerFleet(cars, physics) {
       aeroDragArea: heavy ? 5.7 : bike ? 0.46 : 1.38,
       tireFriction: bike ? 1.43 : 1.14,
       driveGripUsageLimit: bike ? 0.92 : 0.84,
-      maxSpeed: heavy ? 28 : bike ? 54 : 40,
+      maxSpeed: (heavy ? 100 : bike ? 185 : 140) / 3.6,
+      maxReverseSpeed: bike ? 1.4 : heavy ? 3 : 5,
+      reverseAcceleration: bike ? 1 : heavy ? 1.2 : 3.0,
+      brakeAcceleration: heavy ? 5.8 : bike ? 8.8 : 7.6,
+      road: { acceleration: heavy ? 1.46 : bike ? 5.35 : 2.7, response: heavy ? .55 : bike ? .28 : .38 },
       engineAcceleration: heavy ? 3.2 : bike ? 9 : 5,
       springRateFront: mass * 19,
       springRateRear: mass * 21,
@@ -58,19 +62,25 @@ export function registerFleet(cars, physics) {
       rearCorneringStiffness: mass * 42,
       powertrain: {
         ...base.powertrain,
+        gearRatios: heavy ? [9.2,6.8,4.9,3.6,2.65,1.97,1.44,1,.78] :
+          bike ? [2.8,2.05,1.65,1.39,1.2,1.07] : [4.7,3.15,2.1,1.67,1.29,1,.84,.67],
+        idleRpm: heavy ? 590 : bike ? 1250 : 800,
+        redline: heavy ? 2200 : bike ? 10500 : 4400,
+        upshiftRpmLowLoad: heavy ? 1400 : bike ? 4700 : 2400,
+        upshiftRpmFullLoad: heavy ? 1950 : bike ? 9500 : 3950,
+        downshiftRpmHighLoad: heavy ? 990 : bike ? 4100 : 1850,
+        downshiftRpmLowLoad: heavy ? 780 : bike ? 2450 : 1300,
+        downshiftRpmBraking: heavy ? 880 : bike ? 3200 : 1500,
         launchRpm: heavy ? 1450 : bike ? 3350 : 1850,
         shiftTime: heavy ? 0.34 : bike ? 0.105 : 0.22,
         torqueModel: 'curve',
-        peakTorqueNm: heavy ? 1500 : bike ? 90 : 390,
-        torqueCurve: [
-          [750, 0.55],
-          [2200, 1],
-          [4300, 0.86],
-          [6500, 0.55],
-        ].map(([rpm, a]) => [rpm, a * (heavy ? 1500 : bike ? 90 : 390)]),
+        peakTorqueNm: heavy ? 2300 : bike ? 90 : 390,
+        torqueCurve: heavy ? [[590,980],[1000,2300],[1450,2300],[1950,1660],[2200,0]] :
+          bike ? [[1250,31],[3500,59],[7300,90],[9500,76],[10500,0]] :
+          [[800,160],[1500,390],[2600,380],[3950,290],[4400,0]],
         wheelRadius: radius,
-        finalDrive: heavy ? 5.8 : 3.8,
-        maxAcceleration: heavy ? 3.2 : bike ? 9 : 5,
+        finalDrive: heavy ? 3.36 : bike ? 5.25 : 3.8,
+        maxAcceleration: heavy ? 1.85 : bike ? 7.6 : 3.35,
       },
     };
   }
@@ -207,35 +217,12 @@ function hinge(group, mesh, id, center, axis, angle) {
   pivot.add(mesh);
   group.add(pivot);
 }
-// The RoAZ export places an opaque duplicate of the windscreen inside
-// the exterior glass. Remove only those tall front quads from the cabin
-// draw list. Keep the dashboard, pillars, visor and skinned wheel intact.
-function clearBusWindscreen(mesh) {
-  if (mesh.material.name !== 'Roaz5236_Interior') return;
-  const g = mesh.geometry;
-  const points = [];
-  const point = new V();
-  for (let i = 0; i < g.attributes.position.count; i++) {
-    mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
-    points.push(point.z > 5.8 && point.y > 1.35 && point.y < 2.55 ? point.y : 0);
-  }
-  const visible = [];
-  const index = g.index?.array;
-  for (let i = 0; i < (index?.length ?? points.length); i += 3) {
-    const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2;
-    if (points[a] && points[b] && points[c] &&
-        Math.max(points[a], points[b], points[c]) - Math.min(points[a], points[b], points[c]) > 1) continue;
-    visible.push(a, b, c);
-  }
-  g.setIndex(visible);
-}
-
 export function buildImport(scene, kind) {
   const root = new T.Group(),
     bus = kind === 'bus',
     heli = kind === 'heli';
   scene.rotation.y = models[kind][2];
-  const scale = bus ? 0.736705 * 1.325 : kind === 'van' ? 0.82189167 : heli ? 3.6 : 0.894483;
+  const scale = bus ? 1 : kind === 'van' ? 0.82189167 : heli ? 3.6 : 0.894483;
   scene.scale.setScalar(scale);
   scene.updateMatrixWorld(true);
   const shadow = scene.getObjectByName('ShadowPlane');
@@ -243,7 +230,7 @@ export function buildImport(scene, kind) {
   const bb = new T.Box3().setFromObject(scene, true);
   const offset = bb.getCenter(new V()).setY(bb.min.y);
   if (heli) offset.set(0, bb.min.y, 0);
-  if (bus) offset.set(0, bb.min.y, 0);
+
   scene.position.sub(offset);
   root.add(scene);
   root.updateMatrixWorld(true);
@@ -253,19 +240,31 @@ export function buildImport(scene, kind) {
     if (m.isMesh) meshes.push(m);
   });
   for (const m of meshes) {
-    if (bus) clearBusWindscreen(m);
-    const wheel = /^(BusWheel|Wheels?)$/i.test(m.material.name);
+    // Scania has separate front and tandem rear tyre primitives. The rear
+    // engine cover is welded into a paint mesh, unlike its luggage hatches.
+    const engine = bus && m.name === 'Object_176';
+    const luggage = bus && m.parent.name.startsWith('Middledoor_Side_Hatch');
+    const bayPanels = bus && ['Object_250','Object_251','Object_213'].includes(m.name);
+    const columnMesh = bus && m.material.name === 'SteeringWheel';
+    const wheel = /^(Front_wheel|Back_wheels|Wheels?)$/i.test(m.material.name);
     const doors = /^Back_door_[12]_/.test(m.name);
     const hood = kind === 'van' && /Body_exterior_1/.test(m.material.name);
     const steering = kind === 'van' && m.material.name === 'Interior';
     const bars = kind === 'bike' && /props/i.test(m.material.name);
-    if (!wheel && !doors && !hood && !heli && !steering && !bars) continue;
+    if (!engine && !luggage && !bayPanels && !columnMesh && !wheel && !doors && !hood && !heli && !steering && !bars) continue;
     m.geometry = m.geometry.clone().applyMatrix4(m.matrixWorld);
     m.removeFromParent();
-    const grouped = heli || steering || bars ? shells(m.geometry, new T.Matrix4()) : null;
+    const grouped = engine || heli || steering || bars ? shells(m.geometry, new T.Matrix4()) : null;
     const parts = partition(m, ({ x, y, z }, i) => {
+      if (luggage) return z<0?'aft-bay':'luggage';
+      if (bayPanels && z > -1.661 && z < 3.5) {
+        if (x>0) return 'left-bay';
+        if (m.name==='Object_213' && (z<-.225 || z>.625)) return z<0?'aft-bay':'luggage';
+      }
+      if (columnMesh) return 'steering';
       if (grouped) {
         const { min, max } = grouped.boxes.get(grouped.find(i)).box;
+        if (engine && min.z < -7.41 && max.y < 1.91 && min.x < -1 && max.x > 1) return 'engine';
         if (heli && min.z > -3.5 && max.y > 2.79 && min.y > 2.48) return 'rotor';
         if (heli && min.z < -4.35 && min.x > 0.3 && max.x < 0.44) return 'tail';
         // MH-6 controls are separate shells in the same textured primitive.
@@ -277,7 +276,7 @@ export function buildImport(scene, kind) {
         if (steering && min.y > 1.28 && max.z < 1.65 && min.z < 1.445 && min.x > 0.3) return 'steering';
         if (bars && min.y > 1 && min.z > 0.18 && max.z < 0.4) return 'bars';
       }
-      if (wheel) return (z > 0 ? 'F' : 'R') + (kind === 'bike' ? '' : x > 0 ? 'L' : 'R');
+      if (wheel) return (z > 0 ? 'F' : bus && z < -3.16 ? 'T' : 'R') + (kind === 'bike' ? '' : x > 0 ? 'L' : 'R');
       if (doors) return x > 0 ? 'left' : 'right';
       if (hood && z > 2.13 && z < 2.935 && Math.abs(x) < 0.76 && y > 1.02) return 'hood';
 
@@ -285,7 +284,10 @@ export function buildImport(scene, kind) {
     });
     for (const [id, part] of parts) {
       if (heli) part.userData.paintZone = id;
-      if (id === 'cyclic') hinge(root, part, id, new V(0.29, 0.96, 1.57), 'x', 1);
+      if (id === 'luggage' || id === 'aft-bay') hinge(root, part, 'boot', new V(-1.268,1.548,0), 'z', -1.43);
+      else if (id === 'left-bay') hinge(root, part, 'boot', new V(1.269,1.548,0), 'z', 1.43);
+      else if (id === 'engine') hinge(root, part, 'hood', new V(0,1.898,-7.31), 'x', 1.32);
+      else if (id === 'cyclic') hinge(root, part, id, new V(0.29, 0.96, 1.57), 'x', 1);
       else if (id === 'collective') hinge(root, part, id, new V(0.637, 1.15, 1.32), 'x', 1);
       else if (wheel) {
         const box = indexedBox(part),
@@ -306,8 +308,9 @@ export function buildImport(scene, kind) {
       else if (id === 'steering') {
         const column = new T.Group(),
           pivot = new T.Group();
-        column.position.set(0.516, 1.424, 1.503);
-        column.rotation.x = 0.77;
+        if (bus) column.position.set(.638, 1.76, 6.578);
+        else column.position.set(0.516, 1.424, 1.503);
+        column.rotation.x = bus ? 1.094 : 0.77;
         pivot.name = 'steering';
         column.add(pivot);
         root.add(column);
@@ -328,7 +331,7 @@ export function buildImport(scene, kind) {
     }
   }
   const [w, h, d] = bus
-    ? [1.245, 2.96, 6.16]
+    ? [1.27, 3.844, 7.427]
     : heli
       ? [1.15, 2.75, 2.45]
       : kind === 'bike'
@@ -363,9 +366,9 @@ export function cabin(kind) {
   const seats = [];
   function add(id, x, y, z, floor, forward = 1, offset = 0.43) {
     const side = Math.sign(x) || 1,
-      doorZ = kind === 'bus' ? 2.2 : z;
+      doorZ = kind === 'bus' ? 6.4 : z;
     const width = kind === 'bike' ? 0.95 : kind === 'bus' ? 1.87 : 1.77;
-    const entry = new V(side * width, 0, doorZ);
+    const entry = new V((kind === 'bus' ? (id==='driver' ? 1 : -1) : side) * width, 0, doorZ);
     seats.push({
       id,
       role: id === 'driver' ? 'driver' : 'passenger',
@@ -381,42 +384,24 @@ export function cabin(kind) {
     });
   }
   if (kind === 'bus') {
-    add('driver', 0.615, 1.37, 5.32, 0.867);
-    // The two banks straddle a shared backrest. Reverse the forward vector
-    // and the footwell on the rear-facing bank.
-    for (const side of [-1, 1]) {
-      const x = side === 1 ? 0.91 : -0.583;
-      add(side === 1 ? 'front-passenger' : 'right-forward', x, 1.29, 1.02, 0.87);
-      add(side === 1 ? 'left-reverse' : 'right-reverse', x, 1.29, 0.285, 0.87, -1);
-    }
-    add('rear-right', -0.68, 1.39, -5.28, 0.97);
-    // Additional cushion centres from Roaz5236_Interior. Sign follows the
-    // side of the cushion opposite the common backrest. Keep the outside
-    // picker compact and expose the rest through the aisle.
-    const others = seats.length;
-    add('rear-aisle', -0.16, 1.39, -5.28, 0.97);
-    add('left-rear-window', 0.99, 1.54, -4.32, 0.98);
-    add('left-rear-aisle', 0.54, 1.54, -4.32, 0.98);
-    add('right-window-forward', -0.986, 1.29, 1.02, 0.87);
-    add('right-window-reverse', -0.986, 1.29, 0.285, 0.87, -1);
-    for (const [row, z, y, floor, direction] of [
-      ['front', 4.45, 1.47, 0.87, 1],
-      ['front', 3.34, 1.47, 0.87, -1],
-      ['middle', -2.2, 1.5, 0.98, 1],
-      ['middle', -2.87, 1.5, 0.98, -1],
-    ]) {
-      for (const side of [-1, 1])
-        for (const x of [0.55, 0.985]) {
-          const name = [
-            row,
-            side > 0 ? 'left' : 'right',
-            x > 0.8 ? 'window' : 'aisle',
-            direction > 0 ? 'forward' : 'reverse',
-          ].join('-');
-          add(name, x * side, y, z, floor, direction);
+    add('driver', .638, 1.526, 6.069, .956);
+    // Cushion backs measured from the Scania LOD0 pair meshes. There is
+    // no right-hand pair across the centre stairwell. All seats face +Z.
+    const left = [4.617,3.88,3.146,2.409,1.624,.887,.177,-.56,-1.294,-2.065,-2.816,-3.554,-4.288,-5.059,-5.81,-6.426];
+    const right = [4.805,4.068,3.334,2.597,1.812,1.075,-1.623,-2.357,-3.094,-3.879,-4.639,-5.39,-6.228];
+    for (const [bank, sign, rows] of [['left',1,left], ['right',-1,right]]) {
+      rows.forEach((back, row) => {
+        for (const [x, place] of [[.445,'aisle'],[.91,'window']]) {
+          const name = row===0 && sign===1 && place==='aisle' ? 'front-passenger' : bank+'-'+(row+1)+'-'+place;
+          add(name, sign*x, 2.104, back+.33, 1.624, 1, .35);
+          seats.at(-1).aisleOnly = row !== 0;
         }
+      });
     }
-    for (const s of seats.slice(others)) s.aisleOnly = true;
+    for (let i=-2; i<=2; i++) {
+      add('rear-'+(i+3), i*.45, 2.135, -6.866, 1.624, 1, .35);
+      seats.at(-1).aisleOnly = true;
+    }
   } else if (kind === 'bike') add('driver', 0, 0.9, -0.18, 0.31, 1, 0.2);
   else if (kind === 'heli') {
     add('driver', 0.35, 1.45, 1.29, 1.02);
@@ -435,7 +420,7 @@ export function fitImport(v, model) {
   v.fit = {
     model,
     wheel: bus
-      ? new V(0.608, 1.54, 5.72)
+      ? new V(.638, 1.76, 6.578)
       : bike
         ? new V(0, 1.067, 0.276)
         : heli
@@ -450,14 +435,14 @@ export function fitImport(v, model) {
     lookPitch: bus ? -16 : bike || heli ? -12 : -8,
     fov: 86,
   });
-  const pivot = model.getObjectByName(bus ? 'SteeringWheel_07' : bike ? 'bars' : 'steering');
+  const pivot = model.getObjectByName(bike ? 'bars' : 'steering');
   if (pivot) {
     v.steeringWheel = {
       pivot,
-      axis: bus || bike ? 'y' : 'z',
+      axis: bike ? 'y' : 'z',
       response: 14,
       angle: 0,
-      sign: -1,
+      sign: bike ? -1 : 1,
       rest: pivot.quaternion.clone(),
       maxAngleRad: bike ? 0.235 : bus ? 0.38 : 0.68,
     };
@@ -490,12 +475,14 @@ export function togglePanel(v, key) {
     const { axis, angle } = m.userData.joint;
     m.rotation[axis] = m.rotation[axis] ? 0 : angle;
   }
+  v.syncPanels?.();
   return true;
 }
 
 export function advanceRotors(v, dt, running) {
   v.rotorSpeed = T.MathUtils.damp(v.rotorSpeed || 0, running ? 32 : 0, running ? 3 : 1.65, dt);
   if (v.rotorSpeed < 0.01) v.rotorSpeed = 0;
+  if (!running && v.rotorSpeed<=5) v.flight.rotorCollider?.setEnabled(false);
   for (const joint of v.joints) {
     const { id, axis, angle } = joint.userData.joint;
     if (id === 'rotor' || id === 'tail')
@@ -506,6 +493,7 @@ export function advanceRotors(v, dt, running) {
 export function fly(v, dt, input, world) {
   const step = Math.min(0.05, dt);
   const lift = Number(!!input.sprint) - Number(!!input.crouch);
+  const origin=v.pos.clone(), oldYaw=v.yaw;
   const ground = world.groundHeightAt(v.pos.x, v.pos.z, v.pos.y + 0.45);
   const f = v.flight;
   advanceRotors(v, step, true);
@@ -527,8 +515,22 @@ export function fly(v, dt, input, world) {
   f.pitch = damp(f.pitch, flying ? v.speed * 0.006 : 0, 6);
   if (flying) v.yaw -= f.bank * step * 10;
   const next = v.pos.clone().addScaledVector(new V(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), v.speed * step);
-  if (world.isCapsuleClearAt?.(next, 1.1, 2.8) === false) v.speed = 0;
-  else v.pos.copy(next);
-  v.root.position.copy(v.pos);
-  v.root.rotation.set(f.pitch, v.yaw + Math.PI, f.bank, 'YXZ');
+  const orientation = new T.Quaternion().setFromEuler(new T.Euler(f.pitch, v.yaw+Math.PI, f.bank,'YXZ'));
+  if (f.resolve) {
+    const fraction=f.resolve(origin,v.root.quaternion,next,orientation,step);
+    if (fraction<1) {
+      v.speed=v.climbSpeed=0;
+      v.yaw=T.MathUtils.lerp(oldYaw,v.yaw,fraction);
+      const euler=new T.Euler().setFromQuaternion(orientation,'YXZ');
+      f.bank=euler.z;
+      f.pitch=euler.x;
+    }
+  } else if (world.isCapsuleClearAt?.(next,1.1,2.8)===false) {
+    next.copy(origin);
+    v.speed=v.climbSpeed=0;
+  }
+  v.pos.copy(next);
+  f.altitude=Math.max(0,next.y-ground);
+  v.root.position.copy(next);
+  v.root.quaternion.copy(orientation);
 }

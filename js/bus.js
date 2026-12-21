@@ -2,16 +2,11 @@ import * as T from 'three';
 import { sampleCabin } from './vehicle-rig.js';
 const V = T.Vector3;
 const clamp = T.MathUtils.clamp;
-// The measured aisle climbs over the rear axle. Keep bodies inside the
-// handrails, with a wider range at the door vestibules.
+// Centre aisle is recessed 187 mm below the seat platforms.
+const doorZ = 6.4;
 function aisle(p) {
-  p.z = clamp(p.z, -4.49, 4.52);
-  const wide = (p.z > 1.65 && p.z < 2.8) || (p.z < -0.29 && p.z > -1.36);
-  p.x = clamp(p.x, wide ? -0.64 : -0.075, wide ? 0.54 : 0.31);
-  p.y =
-    0.62 +
-    0.25 * T.MathUtils.smoothstep(p.z, -0.5, 0.04) +
-    0.35 * (1 - T.MathUtils.smoothstep(p.z, -4.45, -3.19));
+  p.set(clamp(p.x,-.07,.07), 1.437, clamp(p.z,-6.31,5.52));
+  if (p.z < -5.76) p.y = 1.624;
   return p;
 }
 function available(v) {
@@ -76,7 +71,7 @@ export function busAction(game, sit = false) {
   }
   if (v.walk) return system.exit(p);
   if (!system.driver && !system.enter(v, p, 'driver')) return false;
-  const z = v.activeSeat.role === 'driver' ? 2.23 : v.activeSeat.anchors.occupant.z;
+  const z = v.activeSeat.role === 'driver' ? 5.43 : v.activeSeat.anchors.occupant.z;
   system._showDriverHead(true);
   if (system._speedometerCanvas) system._speedometerCanvas.style.display = 'none';
   system.scene.attach(p.char.root);
@@ -114,7 +109,7 @@ export function boardCivilian(game) {
   const seat = v.interactionAnchors.seats.find(
     (s) => s.role !== 'driver' && !s.reserved && s.id !== v.activeSeat?.id,
   );
-  const door = v.root.localToWorld(new V(-1.7, 0, 2.2));
+  const door = v.root.localToWorld(new V(-1.7, 0, doorZ));
   const npc = game.civilians.list
     .filter(
       (n) => n.alive && !n.ride && !n._traversal && !n.activity && !n.fleeT && !n.hitTime && !n.interactionT,
@@ -126,12 +121,12 @@ export function boardCivilian(game) {
   const local = v.root.worldToLocal(npc.pos.clone());
   const waypoints = [];
   if (local.x > 0) {
-    const end = local.z > 0 ? 6.95 : -6.95;
-    if (Math.abs(local.z) < 6.6) waypoints.push(new V(1.98, 0, end));
+    const end = local.z > 0 ? 8.16 : -8.16;
+    if (Math.abs(local.z) < 7.85) waypoints.push(new V(1.98, 0, end));
     waypoints.push(new V(-1.98, 0, end));
   }
   game.civilians.endSocial(npc);
-  npc.ride = { v, seat, waypoints, point: new V(0.08, 0, 2.23), phase: 'approach', time: 0 };
+  npc.ride = { v, seat, waypoints, point: new V(0.08, 0, 5.43), phase: 'approach', time: 0 };
   seat.reserved = true;
   return true;
 }
@@ -142,7 +137,7 @@ export function leaveBus(npc) {
   npc.ride = null;
   if (ride.phase === 'approach') return;
   npc.body?.collider?.setEnabled(true);
-  npc._snapToAnchor(ride.v.root.localToWorld(new V(-1.9, 0, 2.2)));
+  npc._snapToAnchor(ride.v.root.localToWorld(new V(-1.9, 0, doorZ)));
   npc.ch.play('idle', { loop: true });
 }
 export function rideBus(npc, dt) {
@@ -154,7 +149,7 @@ export function rideBus(npc, dt) {
     return;
   }
   if (ride.phase === 'approach') {
-    const destination = ride.waypoints[0]?.clone() || new V(-1.78, 0, 2.2);
+    const destination = ride.waypoints[0]?.clone() || new V(-2.05, 0, doorZ-.32);
     const dir = v.root.localToWorld(destination).sub(npc.pos).setY(0);
     if (ride.waypoints.length && dir.length() < 0.36) {
       ride.waypoints.shift();
@@ -164,7 +159,7 @@ export function rideBus(npc, dt) {
       leaveBus(npc);
       return;
     }
-    if (ride.waypoints.length || dir.length() > 0.6) {
+    if (ride.waypoints.length || dir.length() > 0.76) {
       npc.yaw = Math.atan2(-dir.x, -dir.z);
       npc.root.rotation.y = npc.yaw + Math.PI;
       npc._move(dt, dir.normalize().multiplyScalar(1.65), npc.pos.y);
@@ -185,7 +180,7 @@ export function rideBus(npc, dt) {
     npc.root.position.copy(npc.pos);
     npc.root.quaternion.copy(v.root.quaternion);
     if (dz < 0) npc.root.rotateY(Math.PI);
-    if (Math.abs(dz) < 0.16 || point.z <= -4.49) {
+    if (Math.abs(dz) < 0.16 || point.z <= -6.31) {
       ride.phase = 'seated';
       ride.time = 0;
       npc.ch.play('sit_idle', { loop: true });

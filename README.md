@@ -27,9 +27,9 @@ These are gameplay tuning values. The motorcycle uses two visible wheels and two
 | Profile | Mass | Drive | Speed cap | Handling |
 |---|---:|---|---:|---|
 | Bugatti Chiron | 1,995 kg | All-wheel | 350 km/h | Turbocharged DCT with clutch slip on launch |
-| Motorcycle | 218 kg | Rear-wheel | 194 km/h | Short wheelbase, quick shifts |
-| Iveco Daily | 2,490 kg | Rear-wheel | 144 km/h | Long wheelbase, cargo doors |
-| City bus | 11,200 kg | Rear-wheel | 101 km/h | Wide turn, 26 passenger seats |
+| Motorcycle | 218 kg | Rear-wheel | 185 km/h | Short wheelbase, quick shifts |
+| Iveco Daily | 2,490 kg | Rear-wheel | 140 km/h | Long wheelbase, cargo doors |
+| Scania Touring 2026 | 17,400 kg | Rear-wheel | 100 km/h | Wide turn, 63 passenger seats |
 | MH-6 Little Bird | 1,060 kg | Rotor | 86 km/h | Arcade flight and ground clearance |
 
 Use **W/S** to accelerate, brake and reverse, **A/D** to steer, **Space** for the handbrake and **E** to enter or exit. See [gameplay controls and driving tests](GAMEPLAY.md).
@@ -38,7 +38,7 @@ Use **W/S** to accelerate, brake and reverse, **A/D** to steer, **Space** for th
 
 Use [`tools/new-car.md`](./tools/new-car.md) for the required incoming-car checklist. The Asset Lab at `/tools/asset-lab.html` can load a new model from `/data/models/cars/`, tune its per-car interior camera, assign and preview a separate steering-wheel pivot, and save per-asset overrides. A 450° steering-wheel value is lock-to-lock (±225° from centre), not a 450° rotation each way.
 
-Driver camera heights are measured from ground level. The Chiron uses 0.92 m and the city bus uses 1.96 m. Press **Esc** in-game to open the pause menu, then choose **Cockpit Adjustments** for per-vehicle viewpoint position and resting look-angle controls. Adjustments persist locally for each vehicle type.
+Driver camera heights are measured from ground level. The Chiron uses 0.92 m and the Scania Touring 2026 uses 2.116 m. Press **Esc** in-game to open the pause menu, then choose **Cockpit Adjustments** for per-vehicle viewpoint position and resting look-angle controls. Adjustments persist locally for each vehicle type.
 
 Cabin illumination is deliberately subtle. It can lift dark materials but cannot replace missing dashboard, steering-wheel, seat or console geometry in a GLB.
 

@@ -1,6 +1,8 @@
+import { cockpitRange } from './vehicle-cockpit.js';
 import { advancePlaying } from './frame-time.js';
 import {updateImpacts} from './impacts.js';
 import {busAction,boardCivilian,choose as chooseBusSeat,busHint} from './bus.js';
+import {beams,signalCar} from './vehicle-finish.js';
 import {togglePanel} from './fleet.js';
 import {nearAction} from './prop-actions.js';
 import { SeatPicker } from './seat-picker.js';
@@ -345,7 +347,7 @@ class Game {
     if (!list) return;
     const labels = {
       bike: { name: 'MOTORCYCLE', className: 'MOTORBIKE' },
-      bus: { name: 'CITY BUS', className: 'TRANSIT' },
+      bus: { name: 'SCANIA TOURING', className: 'COACH' },
       bugatti: { name: 'BUGATTI CHIRON PUR SPORT', className: 'HYPERCAR' },
       heli: { name: 'MH-6 LITTLE BIRD', className:'HELICOPTER' },
       van: { name: 'IVECO DAILY', className: 'VAN' },
@@ -1193,7 +1195,7 @@ class Game {
     const updateCrouch = () => { I.crouch = crouchKeys.size > 0; };
     addEventListener('keydown', (e) => {
       if (this.vehicleSpawnMenuOpen) {
-        if (e.code === 'Escape' || e.code === 'KeyK') {
+        if (e.code === 'Escape' || (e.code === 'KeyK' && e.target.type !== 'text')) {
           e.preventDefault();
           this.toggleVehicleSpawnMenu(false);
         }
@@ -1239,7 +1241,19 @@ class Game {
           else I.jump=true;
           break;
         case 'KeyR': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.startReload(this); break;
-        case 'KeyH': I.guard = true; break;
+        case 'KeyH': case 'Comma': case 'Period': case 'Slash': {
+          const car=this.vehicles?.driver;
+          if (!car) { if (e.code === 'KeyH') I.guard=true; break; }
+          if (e.repeat || car.flight || car.activeSeat?.role!=='driver') break;
+          if (e.code==='KeyH') {
+            car.lighting.beam=beams[(beams.indexOf(car.lighting.beam)+1)%beams.length];
+            this.hud.toast('HEADLIGHTS · '+car.lighting.beam.toUpperCase());
+          } else {
+            signalCar(car, {Comma:'Left', Period:'Right', Slash:'Hazards'}[e.code]);
+            this.hud.toast('SIGNAL · '+car.signal.toUpperCase());
+          }
+          break;
+        }
         case 'KeyJ':
           if (!e.repeat && this.state === 'playing' && !this.vehicles.driver && !this.vehicles._enterState
             && !this.enemyMgr.aliveCount()) {
@@ -1342,7 +1356,7 @@ class Game {
           if(this.state==='playing' && busAction(this))this.hud.toast(this.vehicles.driver?'WASD WALK • E SIT • T EXIT':'LEFT BUS');
           break;
         case 'KeyI': case 'KeyL': {
-          if(this.state!=='playing')break;
+          if(this.state!=='playing'||e.repeat)break;
           const car=this.vehicles.driver || this.vehicles.nearest(this.player.pos.x,this.player.pos.z,3);
           const panel=e.code==='KeyI'?'hood':'boot';
           this.hud.toast(togglePanel(car,panel)?panel.toUpperCase()+' TOGGLED':'NO MOVABLE PANEL HERE');
@@ -1487,6 +1501,9 @@ class Game {
     if (reset) reset.disabled = !vehicle;
     document.querySelectorAll('[data-cockpit-setting]').forEach((input) => {
       const key = input.dataset.cockpitSetting;
+      const range = cockpitRange(key,vehicle?.baseInteriorCamera);
+      input.min = range.min;
+      input.max = range.max;
       input.disabled = !settings;
       if (settings && Number.isFinite(settings[key])) input.value = String(settings[key]);
       const output = document.querySelector('[data-cockpit-value="' + key + '"]');
@@ -1853,7 +1870,8 @@ class Game {
       else if(car?.kind==='heli'&&!passenger)vpEl.textContent='SHIFT / C LIFT · W / S FLY · A / D TURN · LAND TO EXIT';
       else if (driving) vpEl.textContent = passenger
         ? 'PASSENGER · PRESS [E] TO EXIT'
-        : 'W / S DRIVE · A / D STEER · SPACE HANDBRAKE · V VIEW · E EXIT';
+        : 'W / S DRIVE · V VIEW · K VEHICLE · H LIGHTS · E EXIT' +
+          (car?.signal && car.signal!=='Off' ? ' · '+car.signal.toUpperCase() : '');
 
     }
 

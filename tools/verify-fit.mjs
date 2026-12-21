@@ -90,6 +90,7 @@ try {
     const result = await page.evaluate(async (kind) => {
       dress(c, {});
       const car = (window.car = await v.spawn({ kind, x: 0, z: 0, ry: Math.PI }));
+      if (!car) throw Error(String(v.lastSpawnError));
       const { rig } = w;
       let worst = 0, ankleError = 0;
       const seats = car.interactionAnchors.seats;
@@ -132,6 +133,15 @@ try {
           }
           for (const input of inputs) {
             tick(55, input);
+            if (input.right && !car.flight) {
+              // Local +X points to the driver's left. Track a mark on the
+              // top of the rim (forward on handlebars) and the front tyres.
+              const sw=car.steeringWheel;
+              const mark=new T.Vector3(0,kind==='bike'?0:1,kind==='bike'?1:0);
+              mark.applyQuaternion(sw.pivot.quaternion);
+              if (mark.x*input.right >= 0 || car.wheels.some(w=>w.front && w.pivot.rotation.y*input.right>=0))
+                throw Error('Steering direction disagrees with key input on '+kind);
+            }
             for (const sign of [-1, 1]) {
               const palm = rig.palm(sign === 1 ? 'Left' : 'Right');
               worst = Math.max(worst, palm.distanceTo(gripPoint(car, sign)));
@@ -165,6 +175,11 @@ try {
     }, kind);
     console.log(result);
     await shot(kind + '-wheel');
+    if (kind==='van' || kind==='bus') {
+      await page.evaluate(()=>tick(70,{right:-1}));
+      await shot(kind+'-left');
+      await page.evaluate(()=>tick(70,{right:1}));
+    }
     await page.evaluate(() => {
       // Look off centre and accelerate with a pitched/rolled chassis. The
       // eye, view direction and FOV must remain fixed relative to the seat.

@@ -7,6 +7,8 @@
     "start": "node server.js",
     "dev": "node server.js",
     "pack:animations": "node tools/pack-animations.mjs",
+    "test:workshop": "node tools/verify-gameplay.mjs --workshop",
+    "test:contacts": "node tools/verify-gameplay.mjs --contacts",
     "test:fit": "node tools/verify-fit.mjs",
     "test:interactions": "node tools/verify-gameplay.mjs --interactions",
     "test:gameplay": "node tools/verify-gameplay.mjs",

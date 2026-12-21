@@ -1,3 +1,5 @@
+import { vehicleTools, drivingTools, lookSlots } from './workshop-tools.js';
+import { clearFinish, previewLights } from './vehicle-finish.js';
 import {cloneVehicle} from './fleet.js';
 import { variation, caps, haircuts, patterns, shirts, trousers, tones } from './wardrobe.js';
 import * as T from 'three';
@@ -51,8 +53,7 @@ export class Workshop {
     };
     byId('workshop-apply').onclick = () => this.apply();
     byId('workshop-spawn').onclick = () => {
-      this.apply();
-      this.spawn();
+      if (this.apply()) this.spawn();
     };
     for (const target of ['player', 'npc']) byId('edit-' + target).onclick = () => this.choose(target);
   }
@@ -66,7 +67,7 @@ export class Workshop {
       if (m.isSkinnedMesh) m.skeleton.dispose();
       if (!this.spawn && m.material) [].concat(m.material).forEach((mat) => mat.dispose());
     });
-    if (this.spawn) paintCar(this.model, this.target, {});
+    if (this.spawn) { paintCar(this.model, this.target, {}); clearFinish(this.model); }
     this.model = null;
   }
 
@@ -75,7 +76,14 @@ export class Workshop {
     this.target = target;
     this.spawn = spawn;
     this.style = preferences(target);
-    this.tab = 'body';
+    const car=this.game.vehicles.driver;
+    this.current=car?.kind===target && car.activeSeat?.role==='driver' ? car : null;
+    if (this.current) this.style={...structuredClone(car.finishStyle),...car.lighting};
+    this.signal=this.current?.signal || 'Off';
+    this.test='Front';
+    this.tab = spawn ? 'Finish' : 'body';
+    this.applied=null;
+    byId('vehicle-spawn-title').textContent=this.current?'VEHICLE CONTROLS':'GARAGE & WARDROBE';
     if (!spawn && this.style.cap && !this.style.hat) this.style.hat = 'Baseball';
     this.controls();
     const token = (this.token = {});
@@ -83,8 +91,8 @@ export class Workshop {
       el.setAttribute('aria-pressed', String((el.dataset.vehicleKind || el.dataset.person) === target));
     });
     byId('workshop-turn').value = spawn ? 44 : 12;
-    byId('workshop-spawn').hidden = !spawn;
-    byId('workshop-apply').textContent = spawn ? 'SAVE FINISH' : 'SAVE OUTFIT';
+    byId('workshop-spawn').hidden = !spawn || !!this.current;
+    byId('workshop-apply').textContent = this.current ? 'APPLY TO VEHICLE' : spawn ? 'SAVE DESIGN' : 'SAVE OUTFIT';
     byId('workshop-status').textContent = 'Loading model…';
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     try {
@@ -93,6 +101,17 @@ export class Workshop {
         if (this.token !== token) return;
         this.model = cloneVehicle(base);
         this.model.visible = true;
+        if (this.current) {
+          paintCar(this.model,target,this.style);
+          this.applied=JSON.stringify(this.style);
+        }
+        const joints=[...(this.current?.joints || [])];
+        this.model.traverse(m=>{
+          if (m.userData.joint && ['hood','boot'].includes(m.userData.joint.id)) {
+            const ref=joints.find(j=>j.name===m.name && j.userData.joint?.angle===m.userData.joint.angle);
+            if(ref) m.rotation.copy(ref.rotation);
+          }
+        });
       } else {
         const [source, clip] = await Promise.all([loadNpcCoreBase(), loadNpcCoreClip('idle')]);
         if (this.token !== token) return;
@@ -112,6 +131,7 @@ export class Workshop {
   controls() {
     const form = byId('workshop-controls');
     form.replaceChildren();
+    if (this.spawn && vehicleTools(this,form)) return;
     if (!this.spawn) {
       const tabs = document.createElement('div');
       tabs.className = 'person-tabs';
@@ -176,24 +196,35 @@ export class Workshop {
         form.append(palette);
       }
     }
+    if (this.spawn) drivingTools(this,form);
+    if (this.target==='player') lookSlots(this,form);
   }
+
+  message(text) { byId('workshop-status').textContent=text; }
 
   render() {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
       if (!this.model) return;
-      if (this.spawn) paintCar(this.model, this.target, this.style);
+      if (this.spawn) {
+        const signature=JSON.stringify(this.style);
+        if (this.applied!==signature) {
+          paintCar(this.model, this.target, this.style);
+          this.applied=signature;
+        }
+        previewLights(this.model,this.style,this.test==='Brake',this.test==='Reverse',true,this.signal);
+      }
       else dress({ model: this.model }, this.style);
       const turn = (+byId('workshop-turn').value * Math.PI) / 180;
       const portrait = !this.spawn && this.tab === 'body';
       const distance = portrait
         ? 1.55
         : this.spawn
-          ? this.target==='bus'?15:this.target==='heli'?13:this.target==='bike'?3.5:this.target === 'bugatti'
+          ? this.target==='bus'?18.6:this.target==='heli'?13:this.target==='bike'?3.5:this.target === 'bugatti'
             ? 6.25
             : 7.3
           : 3.38;
-      const cy = portrait ? 1.355 : this.target==='heli' ? 1.5 : this.spawn ? 0.76 : 0.87;
+      const cy = portrait ? 1.355 : this.target==='bus'?1.86:this.target==='van'?1.18: this.target==='heli' ? 1.5 : this.spawn ? 0.76 : 0.87;
       this.camera.position.set(
         distance * Math.sin(turn),
         cy + (this.spawn ? 1.44 : 0.16),
@@ -220,7 +251,7 @@ export class Workshop {
         this.canvas.height,
       );
       byId('workshop-status').textContent = this.spawn
-        ? 'Applies to this model'
+        ? this.current ? 'Current vehicle · '+this.current.kind.toUpperCase() : 'Applies to this model'
         : this.target === 'npc'
           ? 'Civilians and opponents'
           : 'Your character';
@@ -230,10 +261,21 @@ export class Workshop {
   apply() {
     const g = this.game;
     if (this.target === 'player') this.style.cap = !!this.style.hat && this.style.hat !== 'None';
-    saveStyle(this.target, this.style);
+    if (!saveStyle(this.target, this.style)) {
+      this.message('Could not save · check browser storage');
+      return false;
+    }
     if (this.spawn) {
       for (const v of g.vehicles.vehicles)
-        if (v.kind === this.target) paintCar(v.fit.model, v.kind, this.style);
+        if (v.kind === this.target && (!this.current || v===this.current)) {
+          v.finishStyle=structuredClone(this.style);
+          paintCar(v.fit.model, v.kind, this.style);
+          const {beam='Off',beamTint,fog,cabin,mode='Road'}=this.style;
+          v.lighting={beam,beamTint,fog,cabin};
+          v.physicsProfile.mode=mode;
+          v.physicsProfile.limit=this.style.limit;
+        }
+      g.vehicles._setInteriorLights(g.vehicles.interiorView);
     } else if (this.target === 'npc') {
       for (const n of g.civilians.list) dress(n.ch, { ...variation(n.ch.wardrobeId), ...this.style });
       for (const e of g.enemyMgr.enemies) dress(e.char, { ...variation(e.char.wardrobeId), ...this.style });
@@ -245,5 +287,6 @@ export class Workshop {
     requestAnimationFrame(() => {
       if (this.token) byId('workshop-status').textContent = 'Saved on this device';
     });
+    return true;
   }
 }

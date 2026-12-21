@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // Spins up the project static server, loads the REAL car models through the REAL
 // js/vehicles.js loader, and asserts:
 //   1. normalized origin (visual XZ centered, bottom on the ground, real-world size)
-//   2. exactly 4 detected wheels in 4 quadrants, with working steer/spin pivots
+//   2. model-specific counts and working steer/spin pivots
 //   3. model-fitted collision boxes (no ground-disc / blob boxes)
 //   4. Rapier player capsule rests at feet height (not floating)
 //   5. dynamic vehicle chassis responds to throttle/steering and accepts pose resets
@@ -208,9 +208,6 @@ try {
     ['forward', 'height', 'side', 'lookPitch', 'lookYaw'].every((key) =>
       pageSource.includes('data-cockpit-setting="' + key + '"'))
       && pageSource.includes('id="open-cockpit-settings"'));
-  check('cockpit adjustments persist independently by vehicle type',
-    vehicleSource.includes("sc_cockpit_camera_profiles_v1")
-      && vehicleSource.includes('this._cockpitProfiles[kind]'));
   await waitForServer();
   console.log('[verify] server up on ' + BASE);
 
@@ -230,6 +227,22 @@ try {
     updateReverseCameraBlend, chaseCameraYaw, getBridgeAwareChaseHeights, 
   } = await import('../js/vehicle-steering.js');
 
+  check('cockpit adjustments persist independently by model URL', () => {
+    const system=Object.assign(Object.create(VehicleSystem.prototype),{vehicles:[],_cockpitProfiles:{}});
+    assert.ok(vehicleSource.includes('sc_cockpit_camera_profiles_v1'));
+    assert.ok(CAR_MODELS.bus.url.endsWith('/scania_touring_2026.glb'));
+    for (const [kind,forward] of [['bus',6.081],['van',1.05]]) {
+      const baseInteriorCamera={forward};
+      system.driver={kind,baseInteriorCamera,interiorCamera:resolveCockpitCameraProfile(baseInteriorCamera)};
+      system.vehicles.push(system.driver);
+      assert.ok(system.setInteriorCameraSetting('forward',forward+.04));
+    }
+    for (const vehicle of system.vehicles) {
+      const base=vehicle.baseInteriorCamera;
+      const saved=system._cockpitProfiles[CAR_MODELS[vehicle.kind].url];
+      assert.equal(resolveCockpitCameraProfile(base,saved).forward,base.forward+.04);
+    }
+  });
   const lamboCockpit = resolveCockpitCameraProfile(
     { height: 0.98, forward: 0.16, side: 0, lookAhead: 18, fov: 82 },
     { height: 2.8, forward: -0.42, side: 0.24, lookPitch: 12, lookYaw: -9 },
@@ -242,6 +255,8 @@ try {
     lamboCockpit.height === 2.2 && lamboCockpit.forward === -0.42
       && lamboCockpit.side === 0.24 && teslaCockpit.height === 1.42,
     `Lambo height=${lamboCockpit.height.toFixed(2)}m Tesla height=${teslaCockpit.height.toFixed(2)}m`);
+  check('Saved Scania view stays at the front of the cabin',
+    resolveCockpitCameraProfile({forward:6.081},{forward:6.12}).forward===6.12);
   const lookOffset = getCockpitLookAngles(lamboCockpit, 0.1, 0.2);
   check('cockpit resting look angles offset mouse look without replacing it',
     Math.abs(lookOffset.yaw - (0.1 - 9 * Math.PI / 180)) < 1e-9
@@ -625,7 +640,7 @@ try {
     let result = null;
     let lamboResult = null;
     for (let i = 0; i < 240; i++) {
-      result = stepVehiclePowertrain(state, CAR_PHYSICS.bugatti, 1, 10, 1 / 60);
+      result = stepVehiclePowertrain(state, { ...CAR_PHYSICS.bugatti, road: null }, 1, 10, 1 / 60);
       lamboResult = stepVehiclePowertrain(lamboState, CAR_PHYSICS.lambo, 1, 10, 1 / 60);
     }
     assert.ok(state.boost > 0.4 && state.boost <= 1);
@@ -655,7 +670,7 @@ try {
     const wheels = scene.userData.wheels || [];
     console.log(`    wheels detected: ${wheels.length}`);
 
-    if (wheels.length === 4) {
+    if (wheels.length >= 4) {
       const lateralRatios = wheels.map((wheel) =>
         Math.abs(wheel.center.x - center.x) / Math.max(0.001, size.x * 0.5));
       check('wheel pivots stay at outboard tyre positions',
@@ -702,7 +717,7 @@ try {
     // Capture the first real vehicle's runtime-equivalent suspension spec.
     // This exercises the actual normalized GLB pivots/radii below, not only a
     // synthetic set of four wheel points.
-    if (!dynamicVehicleSpecs[kind] && (wheels.length === 4 || kind==='bike') && scene.userData.bodyBox) {
+    if (!dynamicVehicleSpecs[kind] && (wheels.length === 4 || kind==='bike' || kind==='bus') && scene.userData.bodyBox) {
       const bodyBox = scene.userData.bodyBox;
       const wheelSpecs = wheels.map((w) => {
         w.pivot.updateWorldMatrix(true, false);
@@ -765,7 +780,7 @@ try {
         wheels: wheelSpecs,
       };
     }
-    if (wheels.length === 4) {
+    if (wheels.length >= 4) {
       if (kind === 'cybertruck') {
         const tyreParts = wheels.map((wheel) => (wheel.meshes || []).filter((mesh) => {
           mesh.updateWorldMatrix(true, false);
@@ -836,10 +851,9 @@ try {
     check('no ground-disc blob boxes', badDisc.length === 0, `bad=${badDisc.length}`);
 
     // ---- nose diagnostics (which Z end is the front?) ----
-    if (wheels.length === 4) {
+    if (wheels.length >= 4) {
       const zs = wheels.map((w) => w.center.z).sort((a, b) => a - b);
-      const frontGap = zs[3] - size.z / 2, rearGap = -size.z / 2 - zs[0];
-      console.log(`    INFO wheelZ=[${zs.map((z) => z.toFixed(2)).join(', ')}] overhang(+z)=${Math.abs(size.z / 2 - zs[3]).toFixed(2)} overhang(-z)=${Math.abs(zs[0] + size.z / 2).toFixed(2)}`);
+      console.log(`    INFO wheelZ=[${zs.map((z) => z.toFixed(2)).join(', ')}] overhang(+z)=${Math.abs(size.z / 2 - zs.at(-1)).toFixed(2)} overhang(-z)=${Math.abs(zs[0] + size.z / 2).toFixed(2)}`);
     }
     const glass = [], glow = [];
     scene.traverse((o) => {
@@ -861,6 +875,25 @@ try {
   // ---------- physics ----------
   console.log('[verify] physics');
   await Physics.init();
+  // Check the smaller hull components separately from the rotor disc.
+  for (const direction of [1,-1]) {
+    const air=new Physics();
+    air.createWorld();
+    const origin=new THREE.Vector3(0,4,0);
+    const heli={root:new THREE.Group(),pos:origin,yaw:0,yawOffset:0,mass:1060,flight:{},integrity:100};
+    air.installMovingParts(heli);
+    const z=direction*7;
+    air.registerStaticAABB({x:-3,y:4,z:z-.025},{x:3,y:8,z:z+.025});
+    air.step(1/60);
+    const next=origin.clone().setZ(14*direction);
+    const q=heli.root.quaternion;
+    const fraction=heli.flight.resolve(origin,q,next,q.clone(),.5);
+    const distance=direction*next.z;
+    check((direction>0?'Nose':'Tail')+' sweep stops at 5 cm wall with rotors off',
+      fraction>0 && fraction<.5 && heli.flight.contact==='hull' &&
+      Math.abs(distance-(direction>0?4.35:2.01))<.04 && heli.integrity<100, distance.toFixed(3)+' m');
+    air.destroy();
+  }
   const physics = new Physics();
   physics.createWorld();
   physics.addGroundPlane();
@@ -1031,7 +1064,7 @@ try {
   check('all four car types produce real GLB suspension specs',
     !!dynamicVehicleSpecs.van && !!dynamicVehicleSpecs.bus && !!dynamicVehicleSpecs.bugatti && !!dynamicVehicleSpecs.bike
       && dynamicVehicleSpecs.van.wheels.length === 4
-      && dynamicVehicleSpecs.bus.wheels.length === 4
+      && dynamicVehicleSpecs.bus.wheels.length === 6
       && dynamicVehicleSpecs.bugatti.wheels.length === 4
       && dynamicVehicleSpecs.bike.wheels.length === 4,
     `van=${dynamicVehicleSpecs.van?.wheels.length ?? 0} bus=${dynamicVehicleSpecs.bus?.wheels.length ?? 0} bugatti=${dynamicVehicleSpecs.bugatti?.wheels.length ?? 0} bike=${dynamicVehicleSpecs.bike?.wheels.length ?? 0}`);
@@ -1216,7 +1249,7 @@ try {
       sum + (truckSpec.wheels[i]?.front ? angle : 0), 0) / 2;
     const rearAngles = frontSteer.filter((angle, i) => !truckSpec.wheels[i]?.front);
     check('Bus rear wheels stay straight under steering input',
-      rearAngles.length === 2 && rearAngles.every(angle => Math.abs(angle) < 0.01),
+      rearAngles.length === 4 && rearAngles.every(angle => Math.abs(angle) < 0.01),
       `frontMean=${frontMean.toFixed(3)} rear=${rearAngles.map(a => a.toFixed(3)).join(',')}`);
 
     const sunkTruck = physics.createVehicleBody(-40, -0.68, -30, vehicleYawOffset, [truckSpec.physicsBox], {
@@ -1253,8 +1286,8 @@ try {
   // Compare equal amounts of wall time through the same frame dispatcher
   // and fixed-step drivetrain used in play. No rendering or map collisions.
   const { advancePlaying } = await import('../js/frame-time.js');
-  function driveAtFps(kind, fps) {
-    const spec = dynamicVehicleSpecs[kind], tuning = CAR_PHYSICS[kind];
+  function driveAtFps(kind, fps, options={}) {
+    const spec = dynamicVehicleSpecs[kind], tuning = {...CAR_PHYSICS[kind],...options};
     const road = new Physics();
     road.createWorld();
     road.addGroundPlane();
@@ -1305,13 +1338,23 @@ try {
   for(const kind of ['bugatti','bike','van','bus']){
     const rows = [5,10,15,30,60,120].map(fps=>driveAtFps(kind,fps));
     const reference = rows.at(-1);
+    const comfort=driveAtFps(kind,60,{mode:'Comfort'});
+    const sport=driveAtFps(kind,60,{mode:'Sport'});
+    check(kind+' throttle settings produce ordered launch speeds',
+      comfort.kmh<reference.kmh && sport.kmh>reference.kmh,
+      [comfort,reference,sport].map(row=>row.kmh.toFixed(1)).join(' / ')+' km/h');
+    if (reference.kmh>30) {
+      const limited=driveAtFps(kind,60,{limit:'30'});
+      check(kind+' governor tapers drive at 30 km/h',limited.kmh>25 && limited.kmh<=30.1,limited.kmh.toFixed(2));
+    }
     check(kind+' maintains launch, distance and steering at 5 to 120 FPS',
       rows.every(row => Math.abs(row.kmh-reference.kmh)<.05
         && Math.abs(row.metres-reference.metres)<.05
         && Math.abs(row.turnDeg-reference.turnDeg)<.05)
-        && reference.kmh > {bugatti:150,bike:80,van:50,bus:40}[kind]
-        && reference.turnDeg>4
-        && (kind!=='bugatti'||(reference.sec100>2 && reference.sec100<3)));
+        && reference.kmh > {bugatti:95,bike:71,van:32,bus:14}[kind]
+        && reference.kmh < {bugatti:115,bike:87,van:44,bus:23}[kind]
+        && reference.turnDeg > (kind === 'bus' ? 3 : 4)
+        && (kind!=='bugatti'||(reference.sec100>4 && reference.sec100<5)));
     console.log('DRIVE_FPS',JSON.stringify(rows, (key,value)=>typeof value==='number'? +value.toFixed(3):value));
   }
   if (bugattiSpec) {
@@ -1450,7 +1493,7 @@ try {
     const fixedDt = 1 / 120;
     const totalSteps = Math.round(seconds / fixedDt);
     const rollSamples = [], yawSamples = [], compressionSamples = [];
-    let minContacts = 4;
+    let minContacts = spec.wheels.length;
     for (let step = 0; step < totalSteps; step++) {
       let motion = null;
       physics.step(fixedDt, h => {
@@ -1505,7 +1548,7 @@ try {
         && Math.abs(straight.compressionDifference) < 0.003
         && Math.abs(straight.yawRate) < 0.004
         && straight.xDrift < 0.35
-        && straight.minContacts === 4,
+        && straight.minContacts === dynamicVehicleSpecs[kind].wheels.length,
       `roll=${(straight.roll * 180 / Math.PI).toFixed(3)}deg L-R=${(straight.compressionDifference * 1000).toFixed(2)}mm yawRate=${straight.yawRate.toFixed(4)}rad/s drift=${straight.xDrift.toFixed(3)}m contacts=${straight.minContacts}`);
 
     const rightTurn = runSymmetryScenario(kind, startX + 45, 0.20, 20, 30);
@@ -1652,8 +1695,8 @@ try {
   };
 
   for (const [kind, x] of [['bus', -180], ['van', -100], ['bugatti', -20]]) {
-    const straight = handlingPass(kind, x, { throttle: 1, steer: 0, frames: 100 });
-    const acceleratingTurn = handlingPass(kind, x + 45, { throttle: 1, steer: 0.72, frames: 100 });
+    const straight = handlingPass(kind, x, { throttle: 1, steer: 0, frames: kind === 'bus' ? 185 : 100 });
+    const acceleratingTurn = handlingPass(kind, x + 45, { throttle: 1, steer: 0.72, frames: kind === 'bus' ? 185 : 100 });
     const coastingTurn = handlingPass(kind, x + 90, { startSpeed: 15, throttle: 0, steer: 0.85, frames: 90 });
     check(`${kind} keeps useful acceleration while steering`,
       !!straight && !!acceleratingTurn
@@ -1701,7 +1744,7 @@ try {
       });
     }
     body.setLinvel({ x: 0, y: 0, z: -10 }, true);
-    let minContacts = 4;
+    let minContacts = spec.wheels.length;
     let maxTilt = 0;
     let maxWheelHeightSpread = 0;
     let maxDiagonalLift = 0;
@@ -1740,8 +1783,8 @@ try {
     }
     const yawResponse = Math.abs(Math.atan2(Math.sin(lastYaw - firstYaw), Math.cos(lastYaw - firstYaw)));
     corneringResults[kind] = { yawResponse, minContacts, maxTilt, maxDiagonalLift, diagonalMissFrames };
-    check(`${kind} keeps all four tyres supported in a normal corner`, minContacts === 4,
-      `minContacts=${minContacts}/4`);
+    check(`${kind} keeps all tyres supported in a normal corner`, minContacts === spec.wheels.length,
+      `minContacts=${minContacts}/${spec.wheels.length}`);
     check(`${kind} avoids diagonal wheel lift and excessive body roll`,
       maxDiagonalLift < 0.14 && maxTilt < 0.26 && diagonalMissFrames < 18,
       `diagonalLift=${maxDiagonalLift.toFixed(3)}m roll/pitch=${(maxTilt * 180 / Math.PI).toFixed(1)}deg diagonalMissFrames=${diagonalMissFrames}`);

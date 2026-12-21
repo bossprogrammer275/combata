@@ -490,6 +490,21 @@
   .phone-pair-status{font-size:10px;letter-spacing:1px;color:var(--dim);text-align:center;min-height:17px}
   @media(max-width:620px){.phone-link-card{grid-template-columns:1fr}}
 
+
+  #vehicle-spawn-list{grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}
+  .vehicle-spawn-card{align-items:center}
+  #workshop-controls .tool-row{display:flex;gap:6px;margin:9px 0}
+  #workshop-controls .tool-row button,#workshop-controls input[type=text]{
+    background:#1a232c;border:1px solid #3b4854;color:#f5f7fa;padding:7px;border-radius:4px;
+    font-size:12px;font-family:inherit;min-width:0;flex:1
+  }
+  #workshop-controls input[type=text]{cursor:text;font-size:13px;max-width:185px}
+  #workshop-controls .tool-row button:hover{border-color:#ffce65;color:#ffce65}
+  #workshop-controls small{display:block;color:#c2cfdb;margin:14px 0}
+  #design-pad{display:block;width:100%;touch-action:none;cursor:crosshair;
+    background:repeating-conic-gradient(#252e36 0 25%,#2c3640 0 50%) 0/16px 16px;
+    border:1px solid #506274;border-radius:5px}
+  @media(min-width:701px){.workshop-body>div:first-child{position:sticky;top:0;align-self:start}}
 </style>
 </head>
 <body>
@@ -583,7 +598,7 @@
       </div>
       <button class="vehicle-spawn-close" id="vehicle-spawn-close" type="button" aria-label="Close vehicle selector">×</button>
     </div>
-    <div class="person-tabs"><button id="edit-player" data-person="player">PLAYER</button><button id="edit-npc" data-person="npc">NPCs</button></div>
+    <div class="person-tabs"><button id="edit-player" data-person="player">MY CHARACTER</button><button id="edit-npc" data-person="npc">OTHER NPCs</button></div>
     <div class="vehicle-spawn-list" id="vehicle-spawn-list"></div>
     <div class="workshop-body">
       <div><canvas id="workshop-preview" width="800" height="500"></canvas>
@@ -785,7 +800,10 @@
           <div class="control-row"><span>Drive / steer</span><kbd>W A S D</kbd></div>
           <div class="control-row"><span>Choose nearby seat</span><kbd>1–7 / SCROLL</kbd></div>
           <div class="control-row"><span>Enter / exit vehicle</span><kbd>E</kbd></div>
-          <div class="control-row"><span>Garage &amp; wardrobe</span><kbd>K</kbd></div>
+          <div class="control-row"><span>Garage, vehicle menu &amp; wardrobe</span><kbd>K</kbd></div>
+          <div class="control-row"><span>Headlamps / hazards</span><kbd>H / Slash</kbd></div>
+          <div class="control-row"><span>Left / right indicators</span><kbd>, / .</kbd></div>
+          <div class="control-row"><span>Hood / boot when stopped</span><kbd>I / L</kbd></div>
           <div class="control-row"><span>Fast travel</span><kbd>U</kbd></div>
           <div class="control-row"><span>Full map</span><kbd>CTRL + M</kbd></div>
           <div class="control-row"><span>Overview camera</span><kbd>O</kbd></div>

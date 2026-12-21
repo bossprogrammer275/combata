@@ -1,6 +1,9 @@
 import { cockpitSkin } from './wardrobe.js';
 import {walkBus,aisleCamera} from './bus.js';
 import {registerFleet,rigChironPanels,buildImport,cloneVehicle,cabin,fitImport,fly,advanceRotors} from './fleet.js';
+import { syncParkedParts } from './vehicle-collisions.js';
+import { updateLights } from './vehicle-finish.js';
+import { createPowertrainState, stepVehiclePowertrain } from './vehicle-powertrains.js';
 import { paintCar, preferences } from "./appearance.js";
 import { batchWheelParts, fitCabin, sampleCabin, releasePanel } from "./vehicle-rig.js";
 // VehicleSystem — GTA-style arcade driving with real physics feel + speedometer.
@@ -529,6 +532,7 @@ export const CAR_PHYSICS = {
   },
   bugatti: {
     mass: 1995,
+    road: { acceleration: 6.8, response: .32 },
     drivetrain: 'awd',
     wheelbase: 2.711,
     trackFront: 1.776,
@@ -579,11 +583,11 @@ export const CAR_PHYSICS = {
     interiorCamera: { height: 0.94, forward: 0.34, side: 0.0, lookAhead: 20, pitch: 0, fov: 82 },
     steeringWheel: { axis: 'x', maxAngleDeg: 450, sign: 1, response: 11 },
     engineAcceleration: 13.8,
-    reverseAcceleration: 8.5,
+    reverseAcceleration: 3.1,
     reverseGripUsageLimit: 0.92,
-    brakeAcceleration: 20.0,
+    brakeAcceleration: 11.8,
     maxSpeed: 97.22,
-    maxReverseSpeed: 15.0,
+    maxReverseSpeed: 6.5,
     speedometerMaxKmh: 350,
     aeroDragArea: 0.92,
     rollingResistance: 0.014,
@@ -1727,7 +1731,12 @@ export class VehicleSystem {
     try {
       if (typeof localStorage !== 'undefined') {
         const saved = JSON.parse(localStorage.getItem('sc_cockpit_camera_profiles_v1') || '{}');
-        if (saved && typeof saved === 'object' && !Array.isArray(saved)) this._cockpitProfiles = saved;
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+          // Older per-kind bus settings refer to the previous model.
+          for (const [key,profile] of Object.entries(saved)) {
+            if (key!=='bus') this._cockpitProfiles[CAR_MODELS[key]?.url || key]=profile;
+          }
+        }
       }
     } catch (error) { console.warn('[Vehicle] Cockpit camera settings could not be loaded:', error); }
     this._initSpeedometer();
@@ -1905,6 +1914,7 @@ export class VehicleSystem {
 
   updateTraffic(dt = 1 / 60) {
     for (const v of this.vehicles) {
+      updateLights(v, dt, v === this.driver && v.activeSeat?.role === 'driver');
       if (v.flight && v.rotorSpeed && (v !== this.driver || v.activeSeat?.role !== 'driver'))
         advanceRotors(v, dt, false);
     }
@@ -1951,7 +1961,7 @@ export class VehicleSystem {
     const preview = {
       yaw: spawnYaw,
       yawOffset: modelYawOffset,
-      half: { x: kind === 'cybertruck' ? 1.12 : 1.15, z: model.targetLen * 0.5 },
+      half: { x: kind === 'bus' ? 1.27 : 1.15, z: model.targetLen * 0.5 },
       pos: { x: origin.x, z: origin.z },
     };
     const candidates = [
@@ -2013,6 +2023,7 @@ export class VehicleSystem {
     this._removeParkedCollider(v);
     const b = this._parkedAABB(v);
     v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d);
+    syncParkedParts(this.world,v);
     if (this.physics && v.rapierBody) {
       this.physics.updateVehicleBody(v.rapierBody, v.pos.x, v.pos.y, v.pos.z, this._worldYaw(v));
     }
@@ -2024,6 +2035,7 @@ export class VehicleSystem {
     if (i >= 0) this.world.colliders.splice(i, 1);
     if (this.world.bvhWorld) this.world.bvhWorld.removeAABB(v.parkedCol);
     v.parkedCol = null;
+    syncParkedParts(this.world,v);
   }
 
   _refreshParkedCollider(v) {
@@ -2040,6 +2052,7 @@ export class VehicleSystem {
     if (i >= 0) this.world.colliders.splice(i, 1);
     if (this.world.bvhWorld) this.world.bvhWorld.removeAABB(old);
     v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d);
+    syncParkedParts(this.world,v);
   }
 
   syncDynamicVehicle(v, dt = 1 / 60, alpha = 1) {
@@ -2204,7 +2217,8 @@ export class VehicleSystem {
     let root = null;
     try {
       const kind = def.kind || 'bugatti';
-      const physicsProfile = CAR_PHYSICS[kind];
+      const style=preferences(kind);
+      const physicsProfile = { ...CAR_PHYSICS[kind], mode: style.mode, limit: style.limit };
       if (!CAR_MODELS[kind] || !physicsProfile) throw new Error('Vehicle model/physics profile is not registered: ' + kind);
       root = new THREE.Group();
       const base = await loadCarModel(kind);
@@ -2298,7 +2312,7 @@ export class VehicleSystem {
       root.position.set(def.x, def.elevation || 0, def.z);
       root.rotation.y = yaw + yawOffset;
 
-      if (wheels.length !== (kind==="heli"?0:kind==="bike"?2:4)) throw new Error(`[${kind}] unexpected wheel rig count: ${wheels.length}`);
+      if (wheels.length !== (kind==="heli"?0:kind==="bike"?2:kind==="bus"?6:4)) throw new Error(`[${kind}] unexpected wheel rig count: ${wheels.length}`);
       const suspensionReady = wheels.length >= 2 && wheels.every(w =>
         Number.isFinite(w.center.x) && Number.isFinite(w.center.y) && Number.isFinite(w.center.z)
         && w.radius >= 0.18 && w.center.y > bodyBox.min.y + 0.015
@@ -2344,9 +2358,9 @@ export class VehicleSystem {
       const frontRight = frontWheels.find(wheel => wheel.x < 0);
       const rearLeft = rearWheels.find(wheel => wheel.x > 0);
       const rearRight = rearWheels.find(wheel => wheel.x < 0);
-      if (frontWheels.length !== 2 || rearWheels.length !== 2
+      if (frontWheels.length !== 2 || rearWheels.length !== (kind === 'bus' ? 4 : 2)
         || !frontLeft || !frontRight || !rearLeft || !rearRight) {
-        throw new Error(`[${kind}] GLB wheel layout must contain two left/right wheels on both axles.`);
+        throw new Error(`[${kind}] GLB wheel layout requires a left and right wheel on each axle.`);
       }
       const measuredWheelbase = Math.abs(average(frontWheels.map(wheel => wheel.z)) - average(rearWheels.map(wheel => wheel.z)));
       const measuredFrontTrack = Math.abs(frontLeft.x - frontRight.x);
@@ -2354,7 +2368,7 @@ export class VehicleSystem {
       const measuredFrontRadius = average(frontWheels.map(wheel => wheel.radius));
       const measuredRearRadius = average(rearWheels.map(wheel => wheel.radius));
       const within = (actual, expected, tolerance) => Math.abs(actual - expected) / Math.max(0.001, expected) <= tolerance;
-      if (frontWheels.length !== 2 || rearWheels.length !== 2
+      if (frontWheels.length !== 2 || rearWheels.length !== (kind === 'bus' ? 4 : 2)
         || !within(measuredWheelbase, physicsProfile.wheelbase, 0.15)
         || !within(measuredFrontTrack, physicsProfile.trackFront, 0.15)
         || !within(measuredRearTrack, physicsProfile.trackRear, 0.15)
@@ -2388,7 +2402,7 @@ export class VehicleSystem {
       const baseInteriorCamera = base.userData.assetOverride?.interiorCamera
         || physicsProfile.interiorCamera
         || { height: Math.max(0.85, (bodyBox.max.y - bodyBox.min.y) * 0.62), forward: 0.18, side: 0, lookAhead: 18, pitch: 0, fov: 82 };
-      const interiorCamera = resolveCockpitCameraProfile(baseInteriorCamera, this._cockpitProfiles[kind]);
+      const interiorCamera = resolveCockpitCameraProfile(baseInteriorCamera, this._cockpitProfiles[CAR_MODELS[kind]?.url || kind]);
       const v = {
         def, root, rapierBody: null, physicsDynamic: false, suspensionReady,
         physicsCenterY, physicsBox, physicsWheels, physicsProfile, wheelCalibration,
@@ -2449,8 +2463,21 @@ export class VehicleSystem {
         v.joints=[];
         clone.traverse(m=>{if(m.userData.joint)v.joints.push(m)});
       }
-      paintCar(clone,kind,preferences(kind));
-      v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[kind]);
+      this.physics?.installMovingParts?.(v);
+      const updatePanels=v.syncPanels;
+      v.syncPanels=()=>{
+        updatePanels?.();
+        syncParkedParts(this.world,v);
+      };
+      if (v.cabinLights && kind==='bus') {
+        v.cabinLights.position.set(.36,v.baseInteriorCamera.height-baseInteriorCamera.height,6.08);
+      }
+      v.finishStyle=style;
+      v.lighting={ beam:style.beam || 'Off', beamTint:style.beamTint, fog:style.fog, cabin:style.cabin };
+      v.flash=0;
+      v.signal='Off';
+      paintCar(clone,kind,style);
+      v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[CAR_MODELS[kind]?.url || kind]);
       this.vehicles.push(v);
       if (this.physicsDebugEnabled) this._ensurePhysicsDebugVehicle(v);
       this._addParkedCollider(v);
@@ -2536,11 +2563,9 @@ export class VehicleSystem {
     this._lookPitch = 0.2;
     this._lookIdleTime = 0;
     this._reverseCameraBlend = 0;
-    const totalYaw = (veh.yaw || 0) + this._lookYaw;
-    const cx = -Math.sin(totalYaw), cz = -Math.cos(totalYaw);
-    const camDist = 5.5, camH = 3.2;
-    this._camPos = new THREE.Vector3(veh.pos.x - cx * camDist, camH, veh.pos.z - cz * camDist);
-    this._camLook = new THREE.Vector3(veh.pos.x + cx * 4.5, 1.0, veh.pos.z + cz * 4.5);
+    // Start with the same model-specific distance used during play.
+    // A fixed 5.5 m offset puts the first frame inside a long coach.
+    this._camPos = this._camLook = null;
     if (this._speedometerCanvas) this._speedometerCanvas.style.display = veh.activeSeat?.role === 'driver' ? 'block' : 'none';
   }
 
@@ -2840,22 +2865,11 @@ export class VehicleSystem {
 
       // ===== LONGITUDINAL: engine / brake / drag =====
       const tune = v.physicsProfile || CAR_PHYSICS[v.kind] || CAR_PHYSICS.lambo;
-      if (throttle > 0) {
-        if (v.speed < 0) {
-          v.speed += (tune.brakeAcceleration || 12) * dt;
-        } else {
-          const tune = v.physicsProfile || CAR_PHYSICS[v.kind] || CAR_PHYSICS.lambo;
-          const topSpeed = tune.maxSpeed || 40;
-          const powerFade = THREE.MathUtils.clamp(1 - (v.speed / topSpeed) * 0.72, 0.18, 1);
-          v.speed += (tune.engineAcceleration || 8) * dt * powerFade;
-        }
-      } else if (throttle < 0) {
-        if (v.speed > 1) {
-          v.speed -= (tune.brakeAcceleration || 12) * dt;
-        } else {
-          v.speed -= (tune.reverseAcceleration || 4) * dt;
-        }
-      } else {
+      const drive = stepVehiclePowertrain(v.fallbackDrive ??= createPowertrainState(tune), tune, throttle, v.speed, dt);
+      v.speed += drive.driveAcceleration * dt;
+      if (drive.brakeAcceleration) v.speed -= Math.sign(v.speed)*Math.min(absSpd,drive.brakeAcceleration*dt);
+      if (v.speed>drive.maxForward) v.speed=Math.max(drive.maxForward,v.speed-3*dt);
+      if (!throttle) {
         if (absSpd > 0.1) {
           const topSpeed = tune.maxSpeed || 40;
           const dragCoeff = 0.65 + (absSpd / Math.max(1, topSpeed)) ** 2 * 1.8;
@@ -3044,7 +3058,7 @@ export class VehicleSystem {
 
   _setInteriorLights(enabled) {
     for (const vehicle of this.vehicles) {
-      if (vehicle.cabinLights) vehicle.cabinLights.visible = !!enabled && vehicle === this.driver;
+      if (vehicle.cabinLights) vehicle.cabinLights.visible = (!!enabled || vehicle.lighting?.cabin) && vehicle === this.driver;
     }
   }
 
@@ -3092,7 +3106,7 @@ export class VehicleSystem {
     const kind = this.driver.kind;
     const profile = {};
     for (const key of COCKPIT_CAMERA_SETTING_KEYS) profile[key] = this.driver.interiorCamera[key];
-    this._cockpitProfiles[kind] = profile;
+    this._cockpitProfiles[CAR_MODELS[kind]?.url || kind] = profile;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('sc_cockpit_camera_profiles_v1', JSON.stringify(this._cockpitProfiles));
@@ -3102,7 +3116,7 @@ export class VehicleSystem {
 
   setInteriorCameraSetting(key, value) {
     if (!this.driver) return false;
-    const next = clampCockpitCameraValue(key, value);
+    const next = clampCockpitCameraValue(key, value, this.driver.baseInteriorCamera);
     if (next === null) return false;
     const kind = this.driver.kind;
     for (const vehicle of this.vehicles) {
@@ -3122,7 +3136,7 @@ export class VehicleSystem {
         vehicle.interiorCamera = resolveCockpitCameraProfile(vehicle.baseInteriorCamera, {});
       }
     }
-    delete this._cockpitProfiles[kind];
+    delete this._cockpitProfiles[CAR_MODELS[kind]?.url || kind];
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('sc_cockpit_camera_profiles_v1', JSON.stringify(this._cockpitProfiles));
@@ -3203,7 +3217,7 @@ export class VehicleSystem {
     const totalYaw = chaseCameraYaw(v.yaw || 0, this._lookYaw, this._reverseCameraBlend);
     const cx = -Math.sin(totalYaw), cz = -Math.cos(totalYaw);
     const turnAmount = Math.abs(v.steerInput || 0);
-    const camDist = Math.max(4.6, v.half.z + 3.15, v.kind === "heli" ? 10 : 0) - turnAmount * 0.4 + Math.min(0.6, curSpd * 0.016);
+    const camDist = Math.max(4.6, v.half.z + (v.kind === "bus" ? 7.3 : 3.15), v.kind === "heli" ? 10 : 0) - turnAmount * 0.4 + Math.min(0.6, curSpd * 0.016);
     const camH = (v.kind==="bus"?4.8:v.kind==="bugatti"?1.85:v.kind==="bike"?1.95:2.8) + this._lookPitch * 2.2;
     const tPos = new THREE.Vector3(v.pos.x - cx * camDist, 0, v.pos.z - cz * camDist);
     const tLook = new THREE.Vector3(v.pos.x + cx * 4.5, 0, v.pos.z + cz * 4.5);

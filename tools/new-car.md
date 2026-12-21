@@ -118,7 +118,7 @@ Current camera heights measured from ground level
 |---|---:|
 | Chiron | 0.92 m |
 | Iveco Daily | 1.75 m |
-| City bus | 1.96 m |
+| Scania Touring 2026 | 2.116 m |
 | Motorcycle | 1.49 m |
 | Little Bird | 2.04 m |
 

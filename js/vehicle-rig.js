@@ -291,9 +291,9 @@ export function sampleCabin(v, player, state, progress, audio) {
     const wheel = v.steeringWheel;
     const steering = wheel?.maxAngleRad ? wheel.angle / wheel.maxAngleRad : 0;
     const turn = Math.abs(steering);
-    const lean = v.kind === 'bugatti' ? -.16 + .31 * turn * turn : v.kind === 'van' ? -.12 : -.20;
+    const lean = v.kind === 'bugatti' ? -.16 + .31 * turn * turn : v.kind === 'van' ? -.12 : v.kind === 'bus' ? .2 : -.20;
     rig.bone('Spine').rotateX(bike ? .43 : v.flight ? .41 : lean);
-    if (v.kind === 'bugatti' || v.kind === 'van')
+    if (v.kind === 'bugatti' || v.kind === 'van' || v.kind === 'bus')
       rig.bone('Spine').rotateY((v.kind === 'van' ? -.32 : -.16) * steering);
     rig.bone('Spine').updateMatrixWorld(true);
   }

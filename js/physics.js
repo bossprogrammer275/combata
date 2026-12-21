@@ -1,3 +1,4 @@
+import { installAircraft, installPanels } from './vehicle-collisions.js';
 import {damageBody,impact} from './impacts.js';
 // Physics engine wrapper around Rapier.js (WASM).
 // Provides: world simulation, character controller, vehicle controller, raycasting.
@@ -575,6 +576,12 @@ export class Physics {
   }
 
   // ===== VEHICLE =====
+
+  installMovingParts(car) {
+    if (!this.world) return;
+    if (car.flight) installAircraft(this,car,RAPIER,BODY_SOLVER);
+    else if (car.rapierBody && car.joints.length) installPanels(this,car,RAPIER,BODY_SOLVER);
+  }
 
   // Dynamic Rapier chassis. Collision boxes are model-local and the body origin
   // is moved to the chassis centre so yaw rotates around the correct point.
@@ -1200,7 +1207,7 @@ export class Physics {
       // clamping the rigid body's velocity. Tire forces still govern turning.
       const maxReverse = tune.maxReverseSpeed ?? 9;
       if (forwardSpeed > maxForward) {
-        const impulse = -(forwardSpeed - maxForward) * mass * Math.min(1, dt * 3.5);
+        const impulse = -Math.min((forwardSpeed - maxForward) * 3.5, 3) * mass * dt;
         body.applyImpulse({ x: forward.x * impulse, y: 0, z: forward.z * impulse }, true);
       } else if (forwardSpeed < -maxReverse) {
         const impulse = (-maxReverse - forwardSpeed) * mass * Math.min(1, dt * 3.5);

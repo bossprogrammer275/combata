@@ -1,4 +1,5 @@
 export { dress } from './wardrobe.js';
+import { applyFinish, clearFinish } from './vehicle-finish.js';
 import * as T from 'three';
 
 const storageKey = 'combata.workshop.1';
@@ -7,17 +8,21 @@ try {
   styles = JSON.parse(localStorage.getItem(storageKey)) || {};
 } catch {}
 export function preferences(target) {
-  return { ...styles[target] };
+  return structuredClone(styles[target] || {});
 }
 export function saveStyle(target, options) {
-  styles[target] = { ...options };
+  const next = { ...styles, [target]: structuredClone(options) };
   try {
-    localStorage.setItem(storageKey, JSON.stringify(styles));
-  } catch {}
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    styles=next;
+    return true;
+  } catch { return false; }
 }
 
 const originals = new WeakMap();
 export function paintCar(model, kind, style) {
+  clearFinish(model);
+  const painted = new Set();
   const variants = new Map();
   model.traverse((m) => {
     if (!m.isMesh || !m.material?.isMaterial) return;
@@ -27,14 +32,15 @@ export function paintCar(model, kind, style) {
     const zone = m.userData.paintZone;
     const rotor = kind === 'heli' && (zone === 'rotor' || zone === 'tail');
     if (kind === 'heli' && !rotor && zone !== 'airframe') return;
-    const rim = rotor || (wheel && /Wheel1A|rim|material_7$|BodySG/i.test(name));
+    const rim = rotor || (wheel && /Front_wheel|Back_wheels|Wheel1A|rim|material_7$|BodySG/i.test(name));
     const body =
       !wheel &&
       !rotor &&
-      /Paint_Material|^body(_2)?$|BodySG|Body_exterior_1|Front_door|Back_door|Lateral_door|^RoAZ_5236$|^Main2$|^mat_0-ah6/i.test(
+      /Paint_Material|^body(_2)?$|BodySG|Body_exterior_1|Front_door|Back_door|Lateral_door|^Main_Body_Colur_RAL9016|^Main2$|^mat_0-ah6/i.test(
         name,
       );
     if (!rim && !body) return;
+    if (body) painted.add(m);
     originals.set(m, base);
     if (m.material !== base) m.material.dispose();
     m.material = base;
@@ -59,13 +65,15 @@ export function paintCar(model, kind, style) {
                smoothstep(.001,.02,brightness)*(1.-smoothstep(.45,.80,brightness)));`,
             );
         };
-      } else if (tint && (rim || kind !== 'bugatti')) {
+      } else if (tint && (rim || (kind !== 'bugatti' && kind !== 'bus'))) {
         // These files share an atlas with tyres, inlets and trim.
-        mat.customProgramCacheKey = () => (rim ? 'alloy' : 'enamel');
+        mat.customProgramCacheKey = () => (rim ? 'alloy' : kind+'-enamel');
         mat.onBeforeCompile = (shader) => {
           shader.uniforms.dye = { value: new T.Color(tint) };
           const code = rim
             ? 'diffuseColor.rgb=mix(diffuseColor.rgb,dye*min(1.5,.22+lum*2.6),smoothstep(.012,.065,lum));'
+            : kind==='van'
+            ? 'diffuseColor.rgb=mix(diffuseColor.rgb,dye*lum,smoothstep(.24,.55,min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b)));'
             : 'diffuseColor.rgb=mix(diffuseColor.rgb,dye*diffuseColor.r,smoothstep(.04,.19,min(diffuseColor.r,diffuseColor.g)-diffuseColor.b));';
           shader.fragmentShader =
             'uniform vec3 dye;\n' +
@@ -84,4 +92,5 @@ export function paintCar(model, kind, style) {
     }
     m.material = variants.get(key);
   });
+  applyFinish(model,kind,style,painted);
 }

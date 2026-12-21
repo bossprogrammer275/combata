@@ -148,14 +148,44 @@ export async function checkInteractions(page, evaluate, capture) {
       }),
     );
   };
+  const checkPanels = async kind => {
+    for (const open of [true, false]) {
+      await page.keyboard.press('i');
+      await page.keyboard.press('l');
+      assert.ok(
+        await page.evaluate(
+          (open) =>
+            car.panelShapes.length >= 2 &&
+            car.panelShapes.every(part=>part.collider.isEnabled()===open) &&
+            car.parkedParts.every(part=>!!part.bounds===open) &&
+            ['hood', 'boot'].every((id) =>
+              car.joints.some((m) => {
+                const joint = m.userData.joint;
+                return joint.id === id && Math.abs(m.rotation[joint.axis] - (open ? joint.angle : 0)) < 0.001;
+              }),
+            ),
+          open,
+        ),
+        kind + ' panel state',
+      );
+      if (open) {
+        await evaluate(() => {
+          g.camera.position.copy(car.pos).add(car.kind==='bus'?{x:12,y:5,z:-9}:{ x: 5, y: 3, z: 4 });
+          g.camera.lookAt(car.pos.clone().setY(1));
+        });
+        await capture(kind + '-panels');
+      }
+    }
+  };
   await spawn('bus', -57, 34);
+  await checkPanels('bus');
   await evaluate(async () => {
     const npc = (window.npc = g.civilians.list[0]);
     await npc.ready;
     npc._releaseObject();
     npc.activity = '';
     npc.fleeT = npc.hitTime = npc.interactionT = 0;
-    npc._snapToAnchor(car.root.localToWorld(p.pos.clone().set(-2.9, 0, 2.2)));
+    npc._snapToAnchor(car.root.localToWorld(p.pos.clone().set(-2.9, 0, 6.4)));
   });
   await page.keyboard.press('n');
   assert.equal(
@@ -221,30 +251,7 @@ export async function checkInteractions(page, evaluate, capture) {
         step(5);
       });
     else await spawn(kind, 8, 39);
-    for (const open of [true, false]) {
-      await page.keyboard.press('i');
-      await page.keyboard.press('l');
-      assert.ok(
-        await page.evaluate(
-          (open) =>
-            ['hood', 'boot'].every((id) =>
-              car.joints.some((m) => {
-                const joint = m.userData.joint;
-                return joint.id === id && Math.abs(m.rotation[joint.axis] - (open ? joint.angle : 0)) < 0.001;
-              }),
-            ),
-          open,
-        ),
-        kind + ' panel state',
-      );
-      if (open) {
-        await evaluate(() => {
-          g.camera.position.copy(car.pos).add({ x: 5, y: 3, z: 4 });
-          g.camera.lookAt(car.pos.clone().setY(1));
-        });
-        await capture(kind + '-panels');
-      }
-    }
+    await checkPanels(kind);
   }
   await enter();
   const hit = await evaluate(() => {

@@ -61,7 +61,13 @@ try {
     await writeFile(dir + '/' + name + '.jpg', Buffer.from(data, 'base64'));
     console.log('Rendered', name);
   };
-  if (process.argv.includes('--flight')) {
+  if (process.argv.includes('--contacts')) {
+    const { checkContacts } = await import('./verify-contacts.mjs');
+    await checkContacts(page,capture);
+  } else if (process.argv.includes('--workshop')) {
+    const { checkWorkshop } = await import('./verify-workshop.mjs');
+    await checkWorkshop(page,dir,capture);
+  } else if (process.argv.includes('--flight')) {
     await page.keyboard.press('k');
     await page.locator('[data-vehicle-kind="heli"]').click();
     await page.waitForFunction(
@@ -191,7 +197,7 @@ try {
       await capture('cockpit-' + fps);
       await evaluate(() => v.resetOccupant(p));
       assert.equal(Math.round(drive.fps), fps);
-      assert.ok(drive.kmh > 85 && drive.cameraGap < 7);
+      assert.ok(drive.kmh > 54 && drive.kmh < 75 && drive.cameraGap < 7);
     }
     assert.ok(Math.abs(runs[0].kmh - runs[1].kmh) < 1);
     assert.ok(Math.abs(runs[0].distance - runs[1].distance) < 0.5);

@@ -22,8 +22,16 @@ const CAMERA_DEFAULTS = Object.freeze({
   lookYaw: 0,
 });
 
-export function clampCockpitCameraValue(key, value) {
-  const limit = COCKPIT_CAMERA_LIMITS[key];
+// A long coach's camera is more than six metres ahead of the root.
+// Keep its adjustment range near the fitted driver, even after reloading.
+export function cockpitRange(key, base) {
+  if (key==='forward' && Math.abs(base?.forward)>1.2)
+    return {min:base.forward-.35,max:base.forward+.35};
+  return COCKPIT_CAMERA_LIMITS[key];
+}
+
+export function clampCockpitCameraValue(key, value, base) {
+  const limit = cockpitRange(key,base);
   const number = Number(value);
   if (!limit || !Number.isFinite(number)) return null;
   return Math.min(limit.max, Math.max(limit.min, number));
@@ -35,7 +43,7 @@ export function resolveCockpitCameraProfile(base = {}, saved = {}) {
 
   for (const key of COCKPIT_CAMERA_SETTING_KEYS) {
     if (Object.prototype.hasOwnProperty.call(saved, key)) {
-      const value = clampCockpitCameraValue(key, saved[key]);
+      const value = clampCockpitCameraValue(key, saved[key], base);
       if (value !== null) profile[key] = value;
     }
   }
