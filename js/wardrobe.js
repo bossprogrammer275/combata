@@ -55,10 +55,12 @@ function clothNormal(file) {
 // Bind-space offsets keep the same topology and skin indices for every cut.
 // Suppress the torso displacement on the sleeves, wrists and fingers.
 const shapes = new WeakMap(),
+  suitedShapes = new WeakMap(),
   arms = new WeakMap();
-function buildShape(mesh) {
+function buildShape(mesh, suited) {
+  const cache = suited ? suitedShapes : shapes;
   const source = mesh.geometry;
-  if (shapes.has(source)) return shapes.get(source);
+  if (cache.has(source)) return cache.get(source);
   const geometry = new T.BufferGeometry();
   for (const key in source.attributes) geometry.setAttribute(key, source.attributes[key]);
   geometry.setIndex(source.index);
@@ -88,9 +90,24 @@ function buildShape(mesh) {
     cut.setXYZ(i, x + (x - axis) * 0.24 * flare, y, z + z * 0.16 * flare);
     jacket.setXYZ(i, x * (1 + 0.082 * waist), y - 0.026 * waist, z * (1 + 0.12 * waist));
   }
+  // The supplied suit covers the legs completely. Omit hidden skin
+  // triangles from this render copy, without changing the rig or the GLB.
+  // Bent knees can otherwise break through fitted trousers during falls.
+  if (suited && mesh.name === 'baseobj' && !Array.isArray(mesh.material)) {
+    const count = source.index?.count ?? position.count;
+    const exposed = [];
+    const index = i => source.index ? source.index.getX(i) : i;
+    const covered = i => position.getY(i) > .105 && position.getY(i) < 1.02 && Math.abs(position.getX(i)) < .31;
+    for (let i = 0; i < count; i += 3) {
+      const a = index(i), b = index(i + 1), c = index(i + 2);
+      if (!covered(a) || !covered(b) || !covered(c)) exposed.push(a, b, c);
+    }
+    geometry.clearGroups();
+    geometry.setIndex(exposed);
+  }
   geometry.morphAttributes.position = mesh.name === 'baseobj' ? [body] : [body, cut, jacket];
   geometry.computeBoundingSphere();
-  shapes.set(source, geometry);
+  cache.set(source, geometry);
   return geometry;
 }
 function skin(mesh, options) {
@@ -317,7 +334,8 @@ export function dress(actor, options) {
   actor.buildWidth = 1 + 0.32 * build;
   const weapon = actor.interactionRuntime?.weaponSystem;
   if (weapon) weapon.buildWidth = actor.buildWidth;
-  let head;
+  let head, suited = false;
+  model.traverse(m => { if (m.isSkinnedMesh && m.name.includes('casualsuit')) suited = true; });
   model.traverse((m) => {
     if (m.isBone && /mixamorig:?Head$/.test(m.name)) head = m;
     if (m.isBone && /mixamorig:?(Left|Right)Arm$/.test(m.name)) {
@@ -327,7 +345,7 @@ export function dress(actor, options) {
     if (!m.isSkinnedMesh) return;
     if (m.name === 'baseobj' || m.name.includes('casualsuit')) {
       if (!m.geometry.morphAttributes.position) {
-        m.geometry = buildShape(m);
+        m.geometry = buildShape(m, suited);
         m.updateMorphTargets();
       }
       m.morphTargetInfluences[0] = build;

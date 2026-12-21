@@ -1,3 +1,4 @@
+import {addLadder,registerProp} from './prop-actions.js';
 // World — GLB-only city with authored roads.
 import * as THREE from 'three';
 import { validateTraversalPath, capsuleIntersectsAabb } from './traversal-physics.js';
@@ -47,6 +48,7 @@ export class World {
     this.sceneData = sceneData;
     this.mapId = sceneData ? (sceneData.id || 'authored') : 'desert';
     this.colliders = [];     // {min:Vector3, max:Vector3} solid AABBs
+    this.actions = [];
     this.climbables = [];    // {min,max} climbable objects
     this.interiors = [];     // {min,max} enterable volumes
     this.portals = [];       // {pos:Vector3, dir:Vector3, target:Vector3, type:'enter'|'exit', buildingIdx:number}
@@ -1153,10 +1155,19 @@ export class World {
       const h = Math.max(0.2, Number(obstacle.h) || 1);
       const d = Math.max(0.12, Number(obstacle.d) || 0.5);
       const ry = Number(obstacle.ry) || 0;
-      this.box(x, y, z, w, h, d, concrete, false, ry);
+      const movable=Number(obstacle.mass)>0;
+      if(!movable)this.box(x, y, z, w, h, d, concrete, false, ry);
       const c = Math.abs(Math.cos(ry)), sn = Math.abs(Math.sin(ry));
-      this.addCollider(x, y, z, w * c + d * sn, h, w * sn + d * c,
+      const collider=this.addCollider(x, y, z, w * c + d * sn, h, w * sn + d * c,
         obstacle.climbable === true, obstacle.type || 'test_obstacle');
+      if(movable){
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),concrete.clone());
+        mesh.position.set(x,y+h/2,z);mesh.rotation.y=ry;
+        mesh.castShadow=mesh.receiveShadow=true;
+        this.group.add(mesh);
+        Object.assign(collider,{mass:obstacle.mass,mesh,bvh:this.bvhWorld});
+      }
+      if (obstacle.type==='ladder') addLadder(this,x,y,z-d/2-.16,h);
       if (obstacle.name) this.namedLocations.push({ x, z, name: obstacle.name, color: '#e2c76b' });
       if (index < 0) console.debug('unused test obstacle', index);
     }
@@ -1295,7 +1306,7 @@ export class World {
     chunk.items = null;
 
     const trackedArrays = [
-      'colliders', 'climbables', 'interiors', 'portals', 'roofAccess',
+      'colliders', 'climbables', 'actions', 'interiors', 'portals', 'roofAccess',
       'npcInteractables', 'reactiveObjects', 'coverPoints', 'worldKitComponents',
       '_buildingData', 'vehicleSpawns', 'roadPhysicsMeshes', 'calibratedRoadChains', 'calibratedTraversalCandidates', 'calibratedTraversalCandidates',
     ];
@@ -1426,7 +1437,7 @@ export class World {
     });
 
     const arrays = [
-      'colliders', 'climbables', 'interiors', 'portals', 'roofAccess',
+      'colliders', 'climbables', 'actions', 'interiors', 'portals', 'roofAccess',
       'npcInteractables', 'reactiveObjects', 'coverPoints', 'worldKitComponents',
       '_buildingData', 'vehicleSpawns', 'roadPhysicsMeshes', 'calibratedRoadChains',
     ];
@@ -2151,7 +2162,15 @@ export class World {
       let collisionSource = hasNoCollision ? 'no-collision' : isRoad ? 'road-surface' : 'unresolved';
       let generatedCollisionProxyCount = 0;
 
-      if (!hasNoCollision && (!isRoad || collisionManifest?.boxes?.length) && !bbox.isEmpty()) {
+      // Opt a rigid prop into physics with mass (kg) on the placement.
+      // Its moving collision envelope replaces any world-fixed detail proxies.
+      const movable = !hasNoCollision && !a.building && !isRoad && Number.isFinite(a.mass) && a.mass > 0 && !bbox.isEmpty();
+      if (movable) {
+        const size=bbox.getSize(new THREE.Vector3()), center=bbox.getCenter(new THREE.Vector3());
+        const collider=this.addCollider(center.x,bbox.min.y,center.z,size.x,size.y,size.z,!!a.climbable,a.type||'prop');
+        Object.assign(collider,{mesh:model,mass:a.mass,bvh:this.bvhWorld});
+        collisionSource='dynamic-bounds';
+      } else if (!hasNoCollision && (!isRoad || collisionManifest?.boxes?.length) && !bbox.isEmpty()) {
         const size = bbox.getSize(new THREE.Vector3());
         const center = bbox.getCenter(new THREE.Vector3());
         if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
@@ -2225,7 +2244,7 @@ export class World {
       // A floor_* mesh is an actual walkable slab. The GLB manifest normally
       // provides finer per-cell boxes; when none exists, create a thin slab at
       // the mesh's real top height rather than leaving the visible floor ghosted.
-      if (!hasNoCollision && !isRoad && !usesCollisionManifest) {
+      if (!movable && !hasNoCollision && !isRoad && !usesCollisionManifest) {
         for (const floor of floorCollisionBoxes) {
           const h = Math.max(floor.size.y, 0.12);
           const bottomY = floor.max.y - h;
@@ -2279,7 +2298,7 @@ export class World {
 
       // Register model meshes for BVH collision — ONLY buildings and climbables
       // (Foliage/trees/lamps should never clip 3rd-person camera into the player's head)
-      if (this.bvhWorld && !isTree && !isLamp && (a.building || a.climbable)) {
+      if (!movable && this.bvhWorld && !isTree && !isLamp && (a.building || a.climbable)) {
         this.bvhWorld.registerModel(model, {
           tags: a.tags || [],
           selective: true,
@@ -2287,6 +2306,7 @@ export class World {
         });
       }
 
+      if (!movable) registerProp(this,model,a.url);
       console.log('[World] Spawned GLB asset:', assetName, a.climbable ? '(climbable)' : '', a.building ? '(building)' : '');
     } catch (e) {
       console.warn('[World] Failed to load GLB asset:', a.url, e);

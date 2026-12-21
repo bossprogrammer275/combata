@@ -2,7 +2,7 @@
   "id": "ak47",
   "source": "low-poly_axl-47.glb",
   "unit": "metres",
-  "frame": "canonical gun frame: origin=right-palm grip point, +Z muzzle, +Y up, +X gun-left",
+  "frame": "canonical gun frame: origin=grip axis, +Z muzzle, +Y up, +X gun-left",
   "model": {
     "longestAxis": "x",
     "muzzleDirModel": [
@@ -31,14 +31,14 @@
   },
   "anchors": {
     "grip": [
-      0,
-      0,
-      0
+      -0.018,
+      0.004,
+      -0.038
     ],
     "foregripPalm": [
-      0,
-      0.0512,
-      0.2803
+      0.034,
+      0.034,
+      0.255
     ],
     "muzzle": [
       -0.0026,

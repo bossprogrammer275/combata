@@ -93,6 +93,8 @@ Set a real vehicle-specific mass, drivetrain, powertrain and tyre/suspension tun
 
 ### Seat and footwell calibration
 
+The Chiron uses the general cabin fitter below. The bus, van, motorcycle and helicopter use measured anchors in `cabin()` in `js/fleet.js`. For those imports, record each cushion centre, the floor height under both shoes, the direction of the seat and the forward distance to the heels in metres. Set direction to `-1` for rear-facing seats so the footwell and camera reverse with the hips. On the bike the foot pegs take the place of the floor. Use `npm run test:fit` to check the fitted results.
+
 1. Fit the body length and nose first. Record the pelvis on the cushion for each row in the fitted vehicle frame in `js/vehicle-rig.js`. Keep tyre contact at ground level. The cabin floor is the surface under the shoes inside the car and can change height between rows.
 2. Spawn the car. `fitCabin` casts two short downward rays, 11.5 cm either side of each seat's footwell centre, against the imported model. It uses the higher contact when both surfaces face upward and agree within 5.5 cm. Missing or inconsistent hits use an estimate based on the sill and seat. Check the reported source and height for every seat with `npm run test:fit` while the server is running.
 3. Inspect the footwell from the side. Check that neither ray found trim or the base of the front seat. For a manual correction, use the seat component's accepted `vehicle-seat` interaction in its calibration sidecar. Set `interaction.seatId` to the layout ID, such as `driver` or `front-passenger`. Include `anchors.floor` as an XYZ point directly between the heels on the carpet, in the same **component-local coordinates** as `occupant`, `entry` and `exit`. Keep the point ahead of and below the pelvis. The loader transforms the point into the fitted frame before solving the legs. A valid reviewed point takes priority over ray hits.
@@ -110,14 +112,15 @@ Use the **Load car** field to paste a model path, for example:
 
 The interior camera's `height` is the driver's eye height measured up from the vehicle's ground/tyre contact level. It is not the roof height and must not be shared between cars with different ride heights and cabin proportions. Asset Lab fits the preview vehicle to the **Target body length** field before showing Cabin view, so adjust that length first; then tune eye height and seat offsets in the fitted model space.
 
-Current calibrated starting points for the two registered vehicle assets:
+Current camera heights measured from ground level
 
 | Vehicle | Interior camera height |
 |---|---:|
-| Lamborghini | 0.98 m |
-| Tesla Cybertruck | 1.42 m |
-
-The Lamborghini is a low sports-car cabin. The Cybertruck has a taller pickup cabin, so its camera is deliberately 0.40 m higher than the Lamborghini. Keep these values separate.
+| Chiron | 0.92 m |
+| Iveco Daily | 1.75 m |
+| City bus | 1.96 m |
+| Motorcycle | 1.49 m |
+| Little Bird | 2.04 m |
 
 In Asset Lab, use **Cabin view** and tune:
 
@@ -157,7 +160,7 @@ Do not loosen the detector's rules just to force four results. If a model has un
 
 ### Mandatory wheel-detector screenshot calibration
 
-**Do this for every incoming vehicle before accepting its four wheel pivots.** Do not use another car's wheel dimensions as a universal threshold. The Tesla Cybertruck's tyre/wheel assembly is larger and split across more GLB meshes than the sports-car asset, so its mesh-member grouping has to be evaluated against its own screenshots and measurements.
+**Do this for every incoming vehicle before accepting its four wheel pivots.** Do not use another car's wheel dimensions as a universal threshold.
 
 1. Register the new model in `CAR_MODELS` and add its vehicle key to the `configs` array in `tools/verify-vehicle-visuals.mjs` with its own target camera height and screenshot prefix.
 2. Install Chromium once, then run the same real-model visual test used in CI:
@@ -176,14 +179,7 @@ Do not loosen the detector's rules just to force four results. If a model has un
 6. Some models split the tread/sidewall into dozens or hundreds of tiny meshes. Do not rely only on 3D distance from the hub: inspect radial distance in the wheel plane and offset along the axle separately. Add a narrowly scoped fragment rule using wheel-plane radius, axle offset and a strict maximum fragment size. This catches circumference segments without admitting larger fender/body panels.
 7. Re-run the visual test and inspect the new overview, all four close-ups and steered front-wheel screenshots. Confirm that the complete tyre circumference turns with the wheel. A stationary outline means the wheel grouping is still incomplete.
 
-Measured reference from the current bundled models:
-
-| Model | Detected tyre diameter (approx.) | Per-model wheel-member radius |
-|---|---:|---:|
-| Lamborghini | 0.66–0.70 m | 0.30 m |
-| Tesla Cybertruck | 0.90–0.92 m | 0.45 m |
-
-The Cybertruck's normalized selected wheel bounds are approximately **0.444 × 0.923 × 0.900 m**. Its four larger split tyre/rim components sit about **0.393–0.422 m** from each hub and use the model-specific **0.45 m** hub radius. The asset also has **120 small circumference fragments per wheel**. Their centres sit about **0.434–0.473 m** from the wheel centre in the wheel plane, with each fragment smaller than **0.16 m**. Attach these using a wheel-plane radial band (**0.88–1.12×** the measured wheel radius) and an axle-offset tolerance, rather than widening the 3D hub radius. Each Cybertruck wheel should therefore contain at least **132 meshes**: 12 hub/tyre pieces plus 120 tread fragments. The larger rear body/fender meshes stay excluded. Keep `wheelMemberMaxSize: 1.15` and `wheelMemberHeightTolerance: 1.05` as separate safeguards; do not raise generic limits for every vehicle.
+For the Iveco, bus and motorcycle, inspect the connected mesh groups in `js/fleet.js` during onboarding. The motorcycle has a front and rear wheel and two contact rays per wheel. Keep the steering axis on the forks and the spin axis on the hub. Check the tyre, rim and any hub trim at both steering limits. Keep brake calipers and fork legs out of the spinning group.
 
 The CI workflow uploads these temporary screenshots and reports as a one-day artifact. The local run writes them only to `artifacts/vehicle-visual-test/`; delete that folder when the review is complete.
 

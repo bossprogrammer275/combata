@@ -1,3 +1,5 @@
+import {walkBus,aisleCamera} from './bus.js';
+import {registerFleet,rigChironPanels,buildImport,cloneVehicle,cabin,fitImport,fly,advanceRotors} from './fleet.js';
 import { paintCar, preferences } from "./appearance.js";
 import { batchWheelParts, fitCabin, sampleCabin, releasePanel } from "./vehicle-rig.js";
 // VehicleSystem — GTA-style arcade driving with real physics feel + speedometer.
@@ -364,10 +366,7 @@ export { VEHICLE_COORDINATES };
 export const CAR_MODELS = {
   // The source GLBs use +Y up and +Z forward. The runtime applies the
   // renderer's one-time nose correction at the vehicle root.
-  lambo: { url: './data/models/cars/CAR Model by Ignition Labs - 5zUWP5UsLg-.glb', targetLen: 4.7, color: 0xda2828, nose: 1 },
-  cybertruck: { url: './data/models/cars/tesla_cybertruk_low_poly/scene.gltf', targetLen: 5.7, color: 0x888888, nose: 1 },
   bugatti: { url: './data/models/cars/2021_bugatti_chiron_pur_sport/scene.gltf', targetLen: 4.647, color: 0x111820, nose: 1 },
-  escalade: { url: './data/models/cars/cadillac_escalade_2006/scene.gltf', targetLen: 5.624, color: 0x17191c, nose: 1 },
 };
 
 // Physical values are tuning baselines, not claims of laboratory measurement.
@@ -545,6 +544,7 @@ export const CAR_PHYSICS = {
       finalDrive: 3.30,
       wheelRadius: 0.35,
       idleRpm: 750,
+      launchRpm: 3650,
       redline: 7000,
       upshiftRpm: 6700,
       upshiftRpmLowLoad: 3000,
@@ -564,7 +564,7 @@ export const CAR_PHYSICS = {
       turboBoost: {
         spoolStartRpm: 1400,
         fullSpoolRpm: 4000,
-        spoolUpBase: 0.8,
+        spoolUpBase: 1.9,
         spoolDownRate: 3.2,
         maxBoostBar: 1.8,
         torqueModel: 'chiron-w16',
@@ -588,7 +588,7 @@ export const CAR_PHYSICS = {
     rollingResistance: 0.014,
     speedSteeringFalloff: 0.008,
     minSteeringScale: 0.26,
-    steeringResponse: 17.0,
+    steeringResponse: 22.0,
     antiRollStiffness: 56000,
     downforceCoefficient: 0.78,
     maxDownforceG: 0.40,
@@ -596,7 +596,7 @@ export const CAR_PHYSICS = {
     brakingGripUsageLimit: 0.98,
     handbrakeGripUsageLimit: 0.72,
     frontDriveBias: 0.38,
-    steeringAngle: 0.54,
+    steeringAngle: 0.62,
     handbrakeSteerAngle: 0.50,
     frontGrip: 10.8,
     rearGrip: 11.4,
@@ -699,6 +699,8 @@ export const CAR_PHYSICS = {
     highSpeedYawDamping: 0.92,
   },
 };
+
+registerFleet(CAR_MODELS,CAR_PHYSICS);
 
 // Rotate a root-space XZ rect by yaw -> world-space AABB extents.
 export function rotBoxXZ(bb, yaw, out) {
@@ -1065,7 +1067,22 @@ function classifyCarMeshes(items, options = {}) {
 
 // Re-run the exact production classifier on a normalized model for Asset Lab
 // and screenshot-based calibration. No alternate detector is used for reports.
-export function diagnoseCarWheelMeshes(scene, kind = 'lambo') {
+export function diagnoseCarWheelMeshes(scene, kind = 'bugatti') {
+  if(CAR_MODELS[kind]?.yaw !== undefined){
+    const selectedWheels=[];
+    scene.updateMatrixWorld(true);
+    scene.traverse(pivot=>{
+      const spec=pivot.userData.wheelPivot;
+      if(!spec)return;
+      const meshes=pivot.children.find(n=>n.userData.wheelSpinner)?.children.filter(n=>n.isMesh)||[];
+      const center=pivot.getWorldPosition(new THREE.Vector3());
+      const quadrant=(spec.front?'front':'rear')+(kind==='bike'?'':pivot.position.x>0?'-left':'-right');
+      selectedWheels.push({quadrant,name:meshes[0]?.name,meshCount:meshes.length,center:center.toArray(),
+        size:[kind==='bike'?.13:.25,2*spec.radius,2*spec.radius],meshNames:meshes.map(m=>m.name),meshUUIDs:meshes.map(m=>m.uuid)});
+    });
+    return {selectedWheels,selectedWheelCount:selectedWheels.length,candidateCount:selectedWheels.length,
+      meshes:[],nearWheelExcludedMeshes:[],attachedWheelMeshCount:selectedWheels.reduce((sum,w)=>sum+w.meshCount,0)};
+  }
   const options = { ...getWheelClassificationOptions(kind), nose: CAR_MODELS[kind]?.nose ?? -1 };
   const result = classifyCarMeshes(meshWorldBoxes(scene), options);
   return JSON.parse(JSON.stringify(result.wheelDiagnostics));
@@ -1450,7 +1467,7 @@ function splitEscaladeWheelMeshes(scene) {
   return scene.userData.escaladeWheelSplit;
 }
 
-async function _loadCarModelUncached(kind = 'lambo') {
+async function _loadCarModelUncached(kind = 'bugatti') {
   if (_modelCache[kind]) return _modelCache[kind];
   const def = CAR_MODELS[kind];
   if (!def) throw new Error('Unknown vehicle model: ' + kind);
@@ -1459,6 +1476,7 @@ async function _loadCarModelUncached(kind = 'lambo') {
     const gltf = await new Promise((res, rej) => loader.load(def.url, res, undefined, rej));
     const decodedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const scene = gltf.scene;
+    if (def.yaw !== undefined) return _modelCache[kind]=buildImport(scene,kind);
     // Keep any model-specific root correction explicit. The Escalade GLTF's
     // own Sketchfab_Model matrix already provides the game's axis convention.
     if (def.modelRotation) {
@@ -1613,6 +1631,7 @@ async function _loadCarModelUncached(kind = 'lambo') {
 
     // Rig wheels AFTER collision was captured (wheel meshes excluded above).
     const rigs = rigWheels(scene, cls.wheelInfos, toLocal);
+    if(kind==='bugatti')rigChironPanels(scene);
     batchWheelParts(scene);
     const nose = def.nose || -1;
     for (const r of rigs) {
@@ -1666,7 +1685,7 @@ async function _loadCarModelUncached(kind = 'lambo') {
 // Share one network/decode/normalization promise per car. Before this guard,
 // three starter spawns could all enter GLTFLoader for the same large Chiron
 // before the first load populated _modelCache.
-export function loadCarModel(kind = 'lambo') {
+export function loadCarModel(kind = 'bugatti') {
   if (_modelCache[kind]) return Promise.resolve(_modelCache[kind]);
   const existing = _modelLoadPromises.get(kind);
   if (existing) return existing;
@@ -1716,7 +1735,7 @@ export class VehicleSystem {
   _initSpeedometer() {
     const el = document.createElement('div');
     el.id = 'speedometer';
-    el.style.cssText = 'position:fixed;bottom:80px;right:24px;z-index:12;pointer-events:none;display:none;';
+    el.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:12;pointer-events:none;display:none;';
     const canvas = document.createElement('canvas');
     canvas.width = 140;
     canvas.height = 140;
@@ -1726,7 +1745,7 @@ export class VehicleSystem {
     this._speedometerCtx = canvas.getContext('2d');
   }
 
-  _drawSpeedometer(kmh, kind = 'lambo', telemetry = null) {
+  _drawSpeedometer(kmh, kind = 'bugatti', telemetry = null) {
     const ctx = this._speedometerCtx;
     if (!ctx) return;
     const W = 140, H = 140, cx = W / 2, cy = H / 2 + 10, r = 52;
@@ -1793,7 +1812,15 @@ export class VehicleSystem {
     const gear = telemetry?.gear ?? (kmh < 1 ? 'N' : kmh < 30 ? '1' : kmh < 55 ? '2' : kmh < 85 ? '3' : kmh < 115 ? '4' : '5');
     ctx.fillStyle = '#c9a227';
     ctx.font = '700 13px "Bebas Neue", "Oswald", sans-serif';
-    ctx.fillText(gear, cx + 40, cy - 2);
+    if (kind === 'heli') {
+      ctx.font = '600 11px monospace';
+      ctx.fillText('AGL ' + Math.round(this.driver?.flight?.altitude || 0) + ' M', cx, cy - 30);
+    } else ctx.fillText(gear, cx + 40, cy - 2);
+    if (this.renderFps) {
+      ctx.fillStyle = 'rgba(255,255,255,0.86)';
+      ctx.font = '600 11px monospace';
+      ctx.fillText(Math.round(this.renderFps) + ' FPS', cx, cy + 43);
+    }
   }
 
   _createTrafficRoute(def = {}) {
@@ -1876,6 +1903,10 @@ export class VehicleSystem {
   }
 
   updateTraffic(dt = 1 / 60) {
+    for (const v of this.vehicles) {
+      if (v.flight && v.rotorSpeed && (v !== this.driver || v.activeSeat?.role !== 'driver'))
+        advanceRotors(v, dt, false);
+    }
     if (!this._trafficVehicles.length) return;
     const step = THREE.MathUtils.clamp(Number(dt) || 0, 0, 0.08);
     for (const vehicle of this._trafficVehicles) {
@@ -1914,7 +1945,7 @@ export class VehicleSystem {
     const spawnYaw = driving ? (driving.yaw || 0) : (Number.isFinite(player?.yaw) ? player.yaw : 0);
     const heading = driving ? this._worldYaw(driving) : spawnYaw;
     const baseY = Number.isFinite(origin.y) ? origin.y : 0;
-    const model = CAR_MODELS[kind] || CAR_MODELS.lambo;
+    const model = CAR_MODELS[kind] || CAR_MODELS.bugatti;
     const modelYawOffset = model.nose > 0 ? Math.PI : 0;
     const preview = {
       yaw: spawnYaw,
@@ -1925,7 +1956,7 @@ export class VehicleSystem {
     const candidates = [
       // Put the first requested car directly in the camera's forward lane.
       // The near-side slots keep a second car reachable without overlapping it.
-      [4.2, 0],
+      [Math.max(4.2,model.targetLen/2+1.7), 0],
       [0, 5.2], [0, -5.2],
       [4.2, 5.2], [4.2, -5.2],
       [-4.2, 0],
@@ -1997,10 +2028,16 @@ export class VehicleSystem {
   _refreshParkedCollider(v) {
     if (!v?.parkedCol) return;
     const old = v.parkedCol;
+    const b = this._parkedAABB(v);
+    // Suspension jitter on a stationary car should not churn the spatial index.
+    if (Math.abs(old.min.x - (b.x - b.w / 2)) < .001 &&
+        Math.abs(old.min.z - (b.z - b.d / 2)) < .001 &&
+        Math.abs(old.min.y - b.y) < .001 &&
+        Math.abs(old.max.x - (b.x + b.w / 2)) < .001 &&
+        Math.abs(old.max.z - (b.z + b.d / 2)) < .001) return;
     const i = this.world.colliders.indexOf(old);
     if (i >= 0) this.world.colliders.splice(i, 1);
     if (this.world.bvhWorld) this.world.bvhWorld.removeAABB(old);
-    const b = this._parkedAABB(v);
     v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d);
   }
 
@@ -2036,7 +2073,7 @@ export class VehicleSystem {
     const blend = 1 - Math.exp(-18 * Math.min(Math.max(dt, 0), 0.05));
     for (let i = 0; i < v.wheels.length; i++) {
       const wheel = v.wheels[i];
-      const state = wheelStates[i];
+      const state = wheelStates[v.kind==="bike"?i*2:i];
       const targetOffset = state?.contact
         ? state.offset
         : (v.suspensionReady ? -(v.physicsProfile?.suspensionTravel ?? 0.18) : 0);
@@ -2055,6 +2092,12 @@ export class VehicleSystem {
       if (!vehicle.physicsDynamic || !vehicle.rapierBody) continue;
       const active = vehicle === this.driver && !this._enterState && (!vehicle.activeSeat || vehicle.activeSeat.role==='driver');
       const drive = active ? (vehicle._pendingDriveInput || {}) : {};
+      // Smooth raw input at the tyre simulation rate, independently of rendering.
+      if (active && Number.isFinite(drive.rawSteerInput)) {
+        const blend = 1 - Math.exp(-(vehicle.physicsProfile.steeringResponse || 10) * dt);
+        const last = vehicle._physicsSteer || 0;
+        drive.steer = vehicle._physicsSteer = last + (drive.rawSteerInput - last) * blend;
+      }
       const motion = this.physics.applyVehicleControls(vehicle.rapierBody, {
         throttle: active ? (drive.throttle || 0) : 0,
         steer: active ? (drive.steer || 0) : 0,
@@ -2128,7 +2171,7 @@ export class VehicleSystem {
     vehicle.root.updateMatrixWorld(true);
     const data = helpers.positions;
     for (let i = 0; i < 4; i++) {
-      const state = wheelStates[i];
+      const state = wheelStates[v.kind==="bike"?i*2:i];
       const hardpoint = state?.hardpoint;
       const end = state?.contact && state.point
         ? state.point
@@ -2159,14 +2202,14 @@ export class VehicleSystem {
   async spawn(def) {
     let root = null;
     try {
-      const kind = def.kind || 'lambo';
+      const kind = def.kind || 'bugatti';
       const physicsProfile = CAR_PHYSICS[kind];
       if (!CAR_MODELS[kind] || !physicsProfile) throw new Error('Vehicle model/physics profile is not registered: ' + kind);
       root = new THREE.Group();
       const base = await loadCarModel(kind);
       // The clone keeps the normalized base transform (recenter offset/scale);
       // userData boxes are in root space and translate with the root directly.
-      const clone = base.clone(true);
+      const clone = cloneVehicle(base);
       clone.visible = true;
       let renderableMeshCount = 0;
       clone.traverse(node => {
@@ -2201,7 +2244,8 @@ export class VehicleSystem {
       });
       root.updateMatrixWorld(true);
       clone.updateMatrixWorld(true);
-      const interactionAnchors = collectVehicleInteractionAnchors(clone, root, kind);
+      const imported=kind!=='bugatti';
+      const interactionAnchors = imported ? cabin(kind) : collectVehicleInteractionAnchors(clone, root, kind);
       const rootInverse = root.matrixWorld.clone().invert();
       clone.traverse((o) => {
         if (!(o.userData && o.userData.wheelPivot)) return;
@@ -2243,7 +2287,7 @@ export class VehicleSystem {
           basePivotY: o.position.y,
           modelScale: Math.max(1e-4, Math.abs(clone.scale.y || 1)),
           suspensionOffset: 0,
-          radius: THREE.MathUtils.clamp(fittedRadius, 0.18, 0.5),
+          radius: o.userData.wheelPivot.radius || THREE.MathUtils.clamp(fittedRadius, 0.18, 0.5),
           meshes,
         });
       });
@@ -2253,8 +2297,8 @@ export class VehicleSystem {
       root.position.set(def.x, def.elevation || 0, def.z);
       root.rotation.y = yaw + yawOffset;
 
-      if (wheels.length !== 4) throw new Error(`[${kind}] exactly four wheel rigs are required; found ${wheels.length}`);
-      const suspensionReady = wheels.length === 4 && wheels.every(w =>
+      if (wheels.length !== (kind==="heli"?0:kind==="bike"?2:4)) throw new Error(`[${kind}] unexpected wheel rig count: ${wheels.length}`);
+      const suspensionReady = wheels.length >= 2 && wheels.every(w =>
         Number.isFinite(w.center.x) && Number.isFinite(w.center.y) && Number.isFinite(w.center.z)
         && w.radius >= 0.18 && w.center.y > bodyBox.min.y + 0.015
       );
@@ -2289,6 +2333,9 @@ export class VehicleSystem {
         x: w.center.x, y: w.center.y, z: w.center.z,
         radius: w.radius, front: w.front,
       }));
+      // A narrow paired contact patch stabilises the two inline wheels.
+      if(kind==='bike')physicsWheels.splice(0,2,...physicsWheels.flatMap(w=>[-.18,.18].map(x=>({...w,x}))));
+      if(kind==='heli')for(const x of [-.5,.5])for(const z of [-1,1])physicsWheels.push({x,z,y:.25,radius:.25,front:z>0});
       const frontWheels = physicsWheels.filter(wheel => wheel.front);
       const rearWheels = physicsWheels.filter(wheel => !wheel.front);
       const average = values => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
@@ -2358,13 +2405,14 @@ export class VehicleSystem {
         steerInput: 0,
         lateralVel: 0,
         mass: physicsProfile.mass,
+        integrity: 100,
         pushForce: 0,
       };
 
       // Dynamic Rapier chassis with a bounded compound collider set. This body
       // is the source of truth while parked and driven; the old swept-AABB
       // controller remains only as a no-Rapier fallback.
-      if (this.physics && this.physics.world) {
+      if (kind!=='heli' && this.physics && this.physics.world) {
         try {
           v.rapierBody = this.physics.createVehicleBody(
             def.x, def.elevation || 0, def.z, yaw + yawOffset, [physicsBox],
@@ -2378,6 +2426,7 @@ export class VehicleSystem {
               yawOffset, tuning: physicsProfile, angularDamping: physicsProfile.angularDamping,
             },
           );
+          if(v.rapierBody)v.rapierBody.vehicle=v;
           v.physicsDynamic = !!v.rapierBody?._openWorldDynamic;
           if (!v.physicsDynamic) {
             console.warn(`[Vehicle] ${kind} has no dynamic Rapier body; using the tested AABB vehicle controller.`);
@@ -2393,7 +2442,12 @@ export class VehicleSystem {
       root.position.set(def.x, def.elevation || 0, def.z);
       root.updateMatrixWorld(true);
       this.scene.add(root);
-      fitCabin(v,clone);
+      if(imported)fitImport(v,clone);
+      else {
+        fitCabin(v,clone);
+        v.joints=[];
+        clone.traverse(m=>{if(m.userData.joint)v.joints.push(m)});
+      }
       paintCar(clone,kind,preferences(kind));
       v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[kind]);
       this.vehicles.push(v);
@@ -2440,7 +2494,7 @@ export class VehicleSystem {
     veh.root.updateWorldMatrix(true, false);
     const localPlayer = veh.root.worldToLocal(player.pos.clone());
     const seat = requestedSeatId ? seats.find(s=>s.id===requestedSeatId) : veh.interactionAnchors.driverSeat;
-    if (!seat || seat.reserved || !seat.anchors?.occupant || player.climbing || player.reloadLocked) return false;
+    if (!seat || seat.reserved || !seat.anchors?.occupant || player.climbing || player.hitTime>0 || player.reloadLocked) return false;
     if (this.surfaceDistance(veh,player.pos.x,player.pos.z)>4.9) return false;
     const anchors={...seat.anchors};
     if(seat.id?.endsWith('center')){
@@ -2459,6 +2513,9 @@ export class VehicleSystem {
   _finishEnter(veh, player) {
     this._enterState = null;
     this.driver = veh;
+    this.frameSeconds = this.frameCount = this.renderFps = 0;
+    veh._physicsSteer = veh.steerInput = 0;
+    this._cameraOrigin = veh.pos.clone();
     this.setPlayerRef(player);
     veh._pendingDriveInput=veh._lastDriveInput=null;
     this.interiorView = false;
@@ -2563,6 +2620,7 @@ export class VehicleSystem {
   exit(player) {
     const veh = this.driver;
     if (!veh || this._enterState || Math.abs(Number(veh.speed) || 0) > 1.25) return false;
+    if(veh.kind==='heli' && veh.pos.y>(this.world.groundHeightAt(veh.pos.x,veh.pos.z,veh.pos.y+.15)+.16))return false;
     const worldStart = player.char?.root
       ? player.char.root.getWorldPosition(new THREE.Vector3()) : player.pos.clone();
     const exitPos = this._findExitPosition(veh, player);
@@ -2581,6 +2639,10 @@ export class VehicleSystem {
     player.onGround = true;
     player.yaw = yaw;
     player.bodyYaw = yaw;
+    if(veh.kind!=='bugatti'){
+      this._finishExit(veh,player,exitPos,yaw);
+      return true;
+    }
     player.actionAnimation = 'exit_vehicle';
     if (player.char?.root) player.char.root.visible = true;
     this._enterState = {
@@ -2596,6 +2658,14 @@ export class VehicleSystem {
     this._showDriverHead(true);
     this.driver = null;
     this.interiorView = false;
+    if (veh.flight) {
+      veh.speed = veh.climbSpeed = veh.flight.altitude = 0;
+      veh.flight.cyclic.rotation.set(0,0,0);
+      veh.flight.collective.rotation.set(0,0,0);
+      veh.flight.bank = veh.flight.pitch = 0;
+      veh.root.rotation.set(0, veh.yaw + Math.PI, 0, 'YXZ');
+    }
+    veh.walk=null;
     veh.def.occupied = false;
     veh.activeSeat = null;
     veh._pendingDriveInput=veh._lastDriveInput=null;
@@ -2687,7 +2757,7 @@ export class VehicleSystem {
     const gear = motion.gearNumber ?? physicsState.gear ?? 1;
 
     return {
-      kind: vehicle.kind,
+      kind: vehicle.kind, rotorSpeed: vehicle.rotorSpeed,
       dt: THREE.MathUtils.clamp(Number(dt) || 1 / 60, 0.001, 0.05),
       rpm,
       motorRpm,
@@ -2732,6 +2802,7 @@ export class VehicleSystem {
     }
     const v = this.driver;
     if (!v) return;
+    if(v.walk){walkBus(v,player,dt,input);return}
     if (player?.char?.update) {
       player.char.root.visible=true;
     }
@@ -2742,7 +2813,8 @@ export class VehicleSystem {
     // Passengers stay seated but receive no vehicle-driving controls.
     if (v.activeSeat && v.activeSeat.role !== 'driver') return;
 
-    const throttle = input.forward || 0;
+    if(v.kind==='heli'){fly(v,dt,input,this.world);sampleCabin(v,player,null,1);return}
+    const throttle = (input.forward || 0)*(.3+.7*(v.integrity??100)/100);
     const rawSteerValue = THREE.MathUtils.clamp(input.right || 0, -1, 1);
     const rawSteerInput = Math.abs(rawSteerValue) < 0.02 ? 0 : rawSteerValue;
     const handbrake = !!input.jump;
@@ -2760,7 +2832,7 @@ export class VehicleSystem {
       curSpd = Math.hypot(v.speed || 0, v.lateralVel || 0);
       // Held input is re-applied before every Rapier substep so tyre forces
       // stay consistent when the render frame rate changes.
-      v._pendingDriveInput = { throttle, steer: steerInput, handbrake };
+      v._pendingDriveInput = { throttle, steer: steerInput, rawSteerInput, handbrake };
       this._pushPlayerNearby(v, curSpd);
     } else {
       const absSpd = Math.abs(v.speed);
@@ -2951,13 +3023,18 @@ export class VehicleSystem {
       const response = 1 - Math.exp(-rig.response * Math.min(Math.max(dt, 0), 0.05));
       const target = steerInput * rig.maxAngleRad * rig.sign;
       rig.angle += (target - rig.angle) * response;
-      rig.pivot.rotation[rig.axis] = rig.angle;
-      if (Math.abs(rig.angle-(v.sampledSteering||0))>.001) {
+      if (rig.rest) {
+        rig.pivot.quaternion.copy(rig.rest);
+        if(rig.axis==='y')rig.pivot.rotateY(rig.angle);
+        else rig.pivot.rotateZ(rig.angle);
+      } else rig.pivot.rotation[rig.axis] = rig.angle;
+      if (v.kind==='bugatti' && Math.abs(rig.angle-(v.sampledSteering||0))>.001) {
         sampleCabin(v,player,null,1);
         v.sampledSteering=rig.angle;
       }
     }
 
+    if(v.kind!=='bugatti')sampleCabin(v,player,null,1);
     // Vehicle sound is updated centrally after Rapier completes the frame so
     // the dedicated engine module receives the newest RPM/gear/boost telemetry.
 
@@ -3044,6 +3121,7 @@ export class VehicleSystem {
   }
 
   updateChaseCamera(dt, input, player) {
+    if(this.driver?.walk)return aisleCamera(this.driver,this.camera);
     const v = this.driver;
     if (!v) return;
     const curSpd = Math.hypot(v.speed || 0, v.lateralVel || 0);
@@ -3075,14 +3153,15 @@ export class VehicleSystem {
       const passenger=v.activeSeat?.role!=='driver';
       const seat=v.activeSeat?.anchors.occupant;
       const eyeY=passenger ? seat.y+.57 : cabin.height;
-      const eyeZ=passenger ? seat.z+.18 : cabin.forward;
+      const seatSign=v.activeSeat?.anchors.seatFacing?.z<0?-1:1;
+      const eyeZ=passenger ? seat.z+.18*seatSign : cabin.forward;
       const cameraLocal = new THREE.Vector3(side || 0, eyeY, eyeZ).applyQuaternion(rotation);
       const lookAngles = getCockpitLookAngles(cabin, this._lookYaw, this._lookPitch);
       const lookDistance = Math.max(2, Number(cabin.lookAhead) || 18);
       const lookDirection = new THREE.Vector3(
         Math.sin(lookAngles.yaw),
         Math.tan(lookAngles.pitch),
-        Math.cos(lookAngles.yaw),
+        seatSign*Math.cos(lookAngles.yaw),
       ).normalize().multiplyScalar(lookDistance);
       const lookLocal = new THREE.Vector3(
         side || 0, eyeY, eyeZ,
@@ -3090,8 +3169,9 @@ export class VehicleSystem {
       const cabinPosition = v.pos.clone().add(cameraLocal);
       const cabinLook = v.pos.clone().add(lookLocal);
       if (!this._camPos) { this._camPos = cabinPosition.clone(); this._camLook = cabinLook.clone(); }
-      this._camPos.lerp(cabinPosition, Math.min(1, dt * 16));
-      this._camLook.lerp(cabinLook, Math.min(1, dt * 16));
+      // The eye must travel with the seat even at high speeds.
+      this._camPos.copy(cabinPosition);
+      this._camLook.copy(cabinLook);
       this.camera.position.copy(this._camPos);
       this.camera.lookAt(this._camLook);
       const fov = cabin.fov || 82;
@@ -3107,8 +3187,8 @@ export class VehicleSystem {
     const totalYaw = chaseCameraYaw(v.yaw || 0, this._lookYaw, this._reverseCameraBlend);
     const cx = -Math.sin(totalYaw), cz = -Math.cos(totalYaw);
     const turnAmount = Math.abs(v.steerInput || 0);
-    const camDist = 5.5 - turnAmount * 0.8 + Math.min(1.5, curSpd * 0.04);
-    const camH = 2.8 + this._lookPitch * 2.2;
+    const camDist = Math.max(4.6, v.half.z + 3.15, v.kind === "heli" ? 10 : 0) - turnAmount * 0.4 + Math.min(0.6, curSpd * 0.016);
+    const camH = (v.kind==="bus"?4.8:v.kind==="bugatti"?1.85:v.kind==="bike"?1.95:2.8) + this._lookPitch * 2.2;
     const tPos = new THREE.Vector3(v.pos.x - cx * camDist, 0, v.pos.z - cz * camDist);
     const tLook = new THREE.Vector3(v.pos.x + cx * 4.5, 0, v.pos.z + cz * 4.5);
 
@@ -3129,15 +3209,24 @@ export class VehicleSystem {
     tPos.y = cameraHeights.cameraY;
     tLook.y = cameraHeights.lookY;
     if (!this._camPos) {
+      this._cameraOrigin = v.pos.clone();
       this._camPos = tPos.clone();
       this._camLook = tLook.clone();
     }
-    this._camPos.lerp(tPos, Math.min(1, dt * 14));
-    this._camLook.lerp(tLook, Math.min(1, dt * 12));
+    // Smooth direction changes without letting speed and FPS change the
+    // gap between the car and the camera.
+    if (this._cameraOrigin) {
+      const travel = this._cameraOrigin.subVectors(v.pos, this._cameraOrigin).setY(0);
+      this._camPos.add(travel);
+      this._camLook.add(travel);
+    }
+    this._cameraOrigin = (this._cameraOrigin || new THREE.Vector3()).copy(v.pos);
+    this._camPos.lerp(tPos, 1 - Math.exp(-16 * dt));
+    this._camLook.lerp(tLook, 1 - Math.exp(-14 * dt));
     this.camera.position.copy(this._camPos);
     this.camera.lookAt(this._camLook);
 
-    const tfov = 62 + Math.min(10, curSpd * 0.25);
+    const tfov = 62 + Math.min(16, curSpd * 0.43);
     if (Math.abs(this.camera.fov - tfov) > 0.05) {
       this.camera.fov += (tfov - this.camera.fov) * Math.min(1, dt * 5);
       this.camera.updateProjectionMatrix();

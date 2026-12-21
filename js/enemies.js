@@ -141,6 +141,7 @@ export class Enemy {
     this.hp -= amount;
     this.hitFlash = .12;
     this.stagger = .31;
+    this.fallen = false;
     this.strike = null;
     this.aggro = true;
     this.lastDamagedT = 0;
@@ -445,20 +446,20 @@ export class Enemy {
     this.yaw += dy * Math.min(dt * 7, 1);
 
     // Character state
-    const groundSpeed = this.pos.distanceTo(beforeMove) / Math.max(.001, dt);
-    const isMoving = groundSpeed > .15;
+    const distance = Math.hypot(this.pos.x-beforeMove.x, this.pos.z-beforeMove.z);
+    const groundSpeed = distance / Math.max(.001, dt);
     const enemySpeed = Math.min(1, groundSpeed / 5.32);
     const floor = this.world.groundHeightAt?.(this.pos.x, this.pos.z, this.pos.y + .45);
-    if (Number.isFinite(floor)) this.pos.y += THREE.MathUtils.clamp(floor - this.pos.y, -6*dt, 3*dt);
+    if (Number.isFinite(floor)) this.pos.y += THREE.MathUtils.clamp(floor - this.pos.y, -6*dt, Math.min(distance,3*dt));
     const cs = {
       x: this.pos.x, y: this.pos.y, z: this.pos.z,
       yaw: this.yaw, groundSpeed,
       pitch: shootTargetPos ? Math.atan2(shootTargetPos.y - myEye.y, Math.max(.5, dist)) : 0,
       weaponEquipped: weapon?.armed ? 1 : 0,
-      actionAnimation: this.stagger ? 'hit_reaction' : this.strike ? 'punch' : this.reloadTime ? 'reload_idle' : null,
+      actionAnimation: this.stagger ? (this.fallen?'knocked_down':'hit_reaction') : this.strike ? 'punch' : this.reloadTime ? 'reload_idle' : null,
       crouch: this.crouching ? 1 : 0,
       aim: this.state === 'combat' ? 1 : 0,
-      moveX: 0, moveZ: isMoving ? 1 : 0, sprint: 0, lean: 0,
+      moveX: this.pos.x-beforeMove.x, moveZ: this.pos.z-beforeMove.z, sprint: 0, lean: 0,
       speed: enemySpeed, phase: this.walkPhase,
       weaponType: this.weaponType, airborne: 0, landDip: 0
     };

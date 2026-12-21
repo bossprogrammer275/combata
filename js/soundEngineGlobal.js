@@ -8,6 +8,10 @@ import { createEscaladeV8Engine } from './vehicle-sounds/escaladeV8.js';
 
 export const VEHICLE_SOUND_ENGINES = Object.freeze({
   lambo: createGallardoV10Engine,
+  van: createEscaladeV8Engine,
+  bus: createEscaladeV8Engine,
+  bike: createGallardoV10Engine,
+  heli: createRotorEngine,
   bugatti: createChironW16Engine,
   cybertruck: createCybertruckTriMotorEngine,
   escalade: createEscaladeV8Engine,
@@ -128,3 +132,39 @@ export class SoundEngineGlobal {
 }
 
 export default SoundEngineGlobal;
+
+// Five blade passages per revolution amplitude-modulate the rotor wash.
+function createRotorEngine({ctx, destination, noiseBuffer}) {
+  let rotor, motor, wash, gain, tone;
+  return {
+    start() {
+      wash=ctx.createBufferSource();
+      wash.buffer=noiseBuffer;
+      wash.loop=true;
+      const filter=ctx.createBiquadFilter();
+      filter.frequency.value=320;
+      gain=ctx.createGain();
+      gain.gain.value=.32;
+      rotor=ctx.createOscillator();
+      const pulses=ctx.createGain();
+      pulses.gain.value=.21;
+      rotor.connect(pulses).connect(gain.gain);
+      wash.connect(filter).connect(gain).connect(destination);
+      motor=ctx.createOscillator();
+      tone=ctx.createGain();
+      tone.gain.value=.022;
+      motor.connect(tone).connect(destination);
+      for(const s of [wash,rotor,motor])s.start();
+    },
+    update({rotorSpeed=0}) {
+      const rate=rotorSpeed/(2*Math.PI);
+      rotor.frequency.setTargetAtTime(5*rate,ctx.currentTime,.04);
+      motor.frequency.setTargetAtTime(65*rate,ctx.currentTime,.08);
+    },
+    stop() {
+      if(!wash)return;
+      for(const s of [wash,rotor,motor]){s.stop();s.disconnect()}
+      gain.disconnect();tone.disconnect();wash=null;
+    }
+  };
+}

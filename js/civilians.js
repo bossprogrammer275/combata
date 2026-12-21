@@ -1,3 +1,4 @@
+import {rideBus,leaveBus} from './bus.js';
 import { variation } from './wardrobe.js';
 import { dress, preferences } from "./appearance.js";
 import * as THREE from "./lib/three.module.js";
@@ -46,6 +47,7 @@ export class Civilian {
     this.yaw = 0;
     this.alive = true;
     this.civilian = true;
+    this.mass = 72;
     this.hp = 55;
     this.deathT = 0;
     this.state = "idle";
@@ -170,6 +172,7 @@ export class Civilian {
 
   takeDamage(amount) {
     if (!this.alive) return false;
+    if(this.ride)leaveBus(this);
     this.hp -= Math.max(0, Number(amount) || 0);
     if (this.hp <= 0) {
       if (this._traversal) this._finishTraversal(true);
@@ -240,8 +243,10 @@ export class Civilian {
     if (desired.lengthSq() < 0.001) this.velocity.multiplyScalar(Math.exp(-P.groundFriction * dt));
     const dx = this.velocity.x * dt;
     const dz = this.velocity.z * dt;
-    const dy = clamp(targetY - this.pos.y, -P.stepHeight, P.stepHeight);
-    const moved = this.body ? this.manager.physics.moveNpcController(this.body, dx, dy, dz) : null;
+    // Let the controller step over curbs. Never slide an idle pedestrian
+    // vertically onto a higher floor without a traversal animation.
+    const dy = clamp(targetY - this.pos.y, -6*dt, Math.min(P.stepHeight, Math.hypot(dx,dz)));
+    const moved = this.body ? this.manager.physics.moveNpcController(this.body, dx, dy, dz, this, dt) : null;
     let collided = false;
     if (moved?.position) {
       this.pos.copy(moved.position);
@@ -259,9 +264,9 @@ export class Civilian {
         this.pos.x = x;
         this.pos.z = z;
       }
-      this.pos.y += (targetY - this.pos.y) * (1 - Math.exp(-8 * dt));
+      this.pos.y += dy;
     }
-    if (collided) this._tryStartTraversal(desired);
+    if (collided && !this.ride) this._tryStartTraversal(desired);
     return { speed: Math.hypot(this.velocity.x, this.velocity.z), collided, traversalStarted: !!this._traversal };
   }
 
@@ -451,6 +456,7 @@ export class Civilian {
       this.ch.update(d);
       return this.deathT >= POP.keepDeadSeconds;
     }
+    if(this.ride){rideBus(this,d);return false}
     this.traversalCooldown = Math.max(0, this.traversalCooldown - d);
     if (this._traversal) return this._updateTraversal(d);
     if (this.hitTime > 0) {
@@ -602,6 +608,7 @@ export class Civilian {
   }
 
   dispose() {
+    if(this.ride)leaveBus(this);
     this._releaseObject();
     this.manager.physics?.removeNpcController(this.body);
     this.body = null;
@@ -911,7 +918,7 @@ export class Civilians {
   }
 
   updateSocial(dt) {
-    const active = this.list.filter(npc => npc.alive && !npc.fleeT && !npc.activity && !npc.interactionT && npc.state === "idle");
+    const active = this.list.filter(npc => npc.alive && !npc.ride && !npc.fleeT && !npc.activity && !npc.interactionT && npc.state === "idle");
     for (let i = 0; i < active.length; i++) {
       const a = active[i];
       if (a.socialPartner || Math.random() > dt * 0.025) continue;
@@ -976,7 +983,7 @@ export class Civilians {
         npc.dispose();
         continue;
       }
-      if (npc.alive && distance < nearestNpcDistance) {
+      if (npc.alive && !npc.ride && distance < nearestNpcDistance) {
         nearestNpc = npc;
         nearestNpcDistance = distance;
       }

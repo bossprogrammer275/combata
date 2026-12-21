@@ -12,7 +12,7 @@ Procedural JavaScript mesh generators are deprecated. All buildings, props, envi
 - **Rendering**: Three.js PBR (`MeshStandardMaterial` / `MeshPhysicalMaterial`) with automatic environment map reflections and dynamic time-of-day atmospheric lighting.
 - **Raycasting & LOS**: `three-mesh-bvh` provides mesh-accurate BVH acceleration for weapon hitscans, bullet penetration, camera occlusion avoidance, and line-of-sight checks.
 - **Movement Colliders**: Solid AABBs are indexed for player, civilian and vehicle movement; climbable fences are both physical obstacles and interaction targets.
-- **Physics**: Rapier 3D (WASM) handles the player's character controller, static-world collision and dynamic vehicle chassis. Vehicle bodies use profile-defined mass, centre of mass and inertia, zero-density chassis colliders, CCD, and a fixed 120 Hz solver with render interpolation. Each GLB supplies the four measured wheel hardpoints and tyre radii; raycast suspension, axle-specific springs/dampers, anti-roll transfer, tyre forces, brake bias and per-wheel contact loads drive the chassis. The simulation remains a practical open-world approximation: tyres are suspension/force points rather than independent rigid bodies.
+- **Physics**: Rapier 3D (WASM) handles the player's character controller, static-world collision and dynamic vehicle chassis. Vehicle bodies use profile-defined mass, centre of mass and inertia, zero-density chassis colliders, CCD, and a fixed 120 Hz solver with render interpolation. Road vehicle profiles use four suspension contact samples and measured tyre radii. Raycast suspension, axle-specific springs/dampers, anti-roll transfer, tyre forces, brake bias and per-wheel contact loads drive the chassis. The simulation remains a practical open-world approximation: tyres are suspension/force points rather than independent rigid bodies.
 - **Vehicle handling**: each car has its own mass, drivetrain, acceleration, braking, top speed, steering angle, tyre grip, handbrake grip, suspension and stability tune. The GLB's forward-axis correction is kept separate from the actual travel heading so imported cars accelerate in the direction their nose points.
 - **Collision selection**: valid GLB `col_*` proxies first; dedicated tree/lamp and explicit per-world `collisionSize`/`collisionH` overrides next; otherwise the runtime uses the sibling `*_col.json` manifest, then purpose-built fallbacks (including split building walls with doorway openings).
 - **Road collision**: road, sidewalk and curb strips keep oriented footprints. Their large world-space AABBs are only broad-phase bounds; player movement, nearby-object checks and raycasts test the real rotated strip so empty corners do not become invisible walls.
@@ -22,20 +22,23 @@ Procedural JavaScript mesh generators are deprecated. All buildings, props, envi
 
 ### In-game vehicle profiles
 
-These are gameplay tuning values, not claims about exact real-world performance. Units are metres, seconds and kilograms.
+These are gameplay tuning values. The motorcycle uses two visible wheels and two contact samples per wheel for low-speed stability.
 
-| Profile | Mass | Drive | Acceleration tune | Speed cap | Handling focus |
-|---|---:|---|---:|---:|---|
-| Lambo-class sports car | 1,620 kg | Rear-wheel drive | 13.8 m/s² | 90.3 m/s (about 325 km/h) | Rear-biased weight distribution, DCT and controlled oversteer |
-| Cybertruck | 3,150 kg | All-wheel drive | EV motor torque map | 50 m/s (180 km/h) | Heavy EV, single-speed reduction and regenerative lift-off braking |
+| Profile | Mass | Drive | Speed cap | Handling |
+|---|---:|---|---:|---|
+| Bugatti Chiron | 1,995 kg | All-wheel | 350 km/h | Turbocharged DCT with clutch slip on launch |
+| Motorcycle | 218 kg | Rear-wheel | 194 km/h | Short wheelbase, quick shifts |
+| Iveco Daily | 2,490 kg | Rear-wheel | 144 km/h | Long wheelbase, cargo doors |
+| City bus | 11,200 kg | Rear-wheel | 101 km/h | Wide turn, 26 passenger seats |
+| MH-6 Little Bird | 1,060 kg | Rotor | 86 km/h | Arcade flight and ground clearance |
 
-Controls in the current game: **W/Up** throttle, **S/Down** brake/reverse, **A/D** or **Left/Right** steering, **Space** handbrake, and **E** to enter or exit.
+Use **W/S** to accelerate, brake and reverse, **A/D** to steer, **Space** for the handbrake and **E** to enter or exit. See [gameplay controls and driving tests](GAMEPLAY.md).
 
 ### New vehicle onboarding
 
 Use [`tools/new-car.md`](./tools/new-car.md) for the required incoming-car checklist. The Asset Lab at `/tools/asset-lab.html` can load a new model from `/data/models/cars/`, tune its per-car interior camera, assign and preview a separate steering-wheel pivot, and save per-asset overrides. A 450° steering-wheel value is lock-to-lock (±225° from centre), not a 450° rotation each way.
 
-Driver camera heights are vehicle-specific and measured from tyre/road ground: Lamborghini 0.98 m and Cybertruck 1.42 m. Do not reuse one interior camera height across different vehicle classes. Press **Esc** in-game to open the pause menu, then choose **Cockpit Adjustments** for per-vehicle viewpoint position and resting look-angle controls. Adjustments persist locally for each vehicle type.
+Driver camera heights are measured from ground level. The Chiron uses 0.92 m and the city bus uses 1.96 m. Press **Esc** in-game to open the pause menu, then choose **Cockpit Adjustments** for per-vehicle viewpoint position and resting look-angle controls. Adjustments persist locally for each vehicle type.
 
 Cabin illumination is deliberately subtle. It can lift dark materials but cannot replace missing dashboard, steering-wheel, seat or console geometry in a GLB.
 
@@ -193,10 +196,10 @@ Draws asphalt ribbons with raised curbs and sidewalks:
 
 ### 2. Vehicle Spawns (`vehicles`)
 ```json
-{ "x": -15, "z": -40, "ry": 1.57, "kind": "lambo" },
-{ "x": 15, "z": -40, "ry": 1.57, "kind": "cybertruck" }
+{ "x": -15, "z": -40, "ry": 1.57, "kind": "bike" },
+{ "x": 15, "z": -40, "ry": 1.57, "kind": "van" }
 ```
-- Supports `"lambo"` and `"cybertruck"`.
+- Use `"bugatti"`, `"van"`, `"bike"`, `"bus"` or `"heli"`. See [gameplay controls and calibration](GAMEPLAY.md).
 - `ry`: Heading angle in radians (e.g. `0` = North, `1.57` = East, `3.14` = South, `4.71` = West).
 
 ### 3. World Activity & Navigation

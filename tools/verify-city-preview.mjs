@@ -159,7 +159,7 @@ function checkMapContract() {
   assert.equal(map.cover?.length || 0, 0, 'no combat cover points should be authored');
   assert.equal(map.loot?.length || 0, 0, 'loot box list must be empty');
   assert.equal(map.vehicles?.length, 4, 'four vehicle physics test cars should be available');
-  assert.ok(map.vehicles.some(vehicle => vehicle.kind === 'escalade'), 'Cadillac Escalade should be in the starter garage');
+  assert.deepEqual(map.vehicles.map(vehicle => vehicle.kind).sort(), ['bike', 'bugatti', 'bus', 'van']);
   for (const asset of map.glbAssets) {
     const local = path.join(root, asset.url.replace(/^\.\//, ''));
     assert.ok(existsSync(local), `missing GLB: ${asset.url}`);

@@ -1,3 +1,4 @@
+import { ladderPlan, stairPlan } from '../prop-actions.js';
 import { planCrossing } from './crossing.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
@@ -127,12 +128,29 @@ export class NpcInteractionRuntime {
     }));
     for (const [role, clip] of loaded) {
       this.rig.addClip(role, clip, { stripXZ: true, keepY: true });
+      if (role === 'ladder_climb_up') {
+        // This take starts away from the FBX origin. Preserve the rise,
+        // expressing the mount relative to the same pelvis as the idle take.
+        const track = clip => clip?.tracks.find(t => /Hips[.]position$/.test(t.name));
+        const values = track(this.rig.clips[role])?.values;
+        const rest = track(this.rig.clips.idle)?.values;
+        if (values && rest) {
+          const delta = rest.slice(0,3).map((v,i) => v-values[i]);
+          for(let i=0;i<values.length;i++) values[i]+=delta[i%3];
+        }
+      }
       this.loadedRoles.add(role);
     }
     return this;
   }
 
   async createPlan(assetRoot, request = {}, npcPosition = this.instance.root.position) {
+    if(request.ladder){
+      await this.prepare(['walk','idle','ladder_climb_up','crouch_idle']);
+      this.rig.mixer.stopAllAction();
+      this.rig._clean=null;
+      return ladderPlan(this.rig,this.clipData,request);
+    }
     if (request.crossing) {
       await this.prepare(['idle','walk','crouch_idle','jump_idle','obstacle_climb']);
       return planCrossing(this.rig, request.crossing);
@@ -156,11 +174,14 @@ export class NpcInteractionRuntime {
     const prop = new PropInstance(calibrated, position, yaw);
     const npc = npcPosition?.clone ? npcPosition.clone() : this.instance.root.position.clone();
 
-    const roles = ['idle', 'sit_idle'];
+    const roles = ['idle', 'sit_idle','walk'];
     if (calibrated.type === 'obstacle') roles.push('jump_idle', 'obstacle_climb');
     if (calibrated.type === 'ladder') roles.push('ladder_climb_up');
     await this.prepare(roles);
 
+    this.rig.mixer.stopAllAction();
+    this.rig._clean=null;
+    if(calibrated.type==='stairs' && request.fullFlight)return stairPlan(this.rig,this.clipData,prop,request.action);
     const options = { ...request };
     if (calibrated.type === 'obstacle') {
       const toward = prop.position.clone().sub(npc).setY(0);

@@ -1,3 +1,4 @@
+import {cloneVehicle} from './fleet.js';
 import { variation, caps, haircuts, patterns, shirts, trousers, tones } from './wardrobe.js';
 import * as T from 'three';
 import { loadCarModel } from './vehicles.js';
@@ -90,7 +91,7 @@ export class Workshop {
       if (spawn) {
         const base = await loadCarModel(target);
         if (this.token !== token) return;
-        this.model = base.clone(true);
+        this.model = cloneVehicle(base);
         this.model.visible = true;
       } else {
         const [source, clip] = await Promise.all([loadNpcCoreBase(), loadNpcCoreClip('idle')]);
@@ -133,7 +134,10 @@ export class Workshop {
       }
       form.append(tabs);
     }
-    for (const [key, label, type] of this.spawn ? finish : this.tab === 'body' ? clothes : outfit) {
+    const surfaces = this.target === 'heli'
+      ? [finish[0], ['rotor','Rotors','#10151b'], finish[2]]
+      : finish;
+    for (const [key, label, type] of this.spawn ? surfaces : this.tab === 'body' ? clothes : outfit) {
       const row = document.createElement('label');
       row.textContent = label;
       const input = document.createElement(Array.isArray(type) ? 'select' : 'input');
@@ -185,11 +189,11 @@ export class Workshop {
       const distance = portrait
         ? 1.55
         : this.spawn
-          ? this.target === 'bugatti' || this.target === 'lambo'
+          ? this.target==='bus'?15:this.target==='heli'?13:this.target==='bike'?3.5:this.target === 'bugatti'
             ? 6.25
             : 7.3
           : 3.38;
-      const cy = portrait ? 1.355 : this.spawn ? 0.76 : 0.87;
+      const cy = portrait ? 1.355 : this.target==='heli' ? 1.5 : this.spawn ? 0.76 : 0.87;
       this.camera.position.set(
         distance * Math.sin(turn),
         cy + (this.spawn ? 1.44 : 0.16),

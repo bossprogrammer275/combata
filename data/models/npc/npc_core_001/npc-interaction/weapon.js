@@ -126,7 +126,9 @@ export class WeaponSystem {
   readyPose() {
     const rig = this.rig;
     const pose = this.handPose();
-    pose.p.copy(rig.palm('Right'));
+    // A palm centre is inside the hand. Offset it from the grip axis
+    // so knuckles wrap around the side and the index reaches the trigger.
+    pose.p.copy(rig.palm('Right')).sub(this.anchors.grip.clone().applyQuaternion(pose.q));
     if (this.reloading) return pose;
     const aim = ss(this.aim);
     const pitch = THREE.MathUtils.clamp(this.pitch, -1.1, 1.1) * aim;
@@ -162,7 +164,7 @@ export class WeaponSystem {
       const wristQ = q.clone().multiply(this.hand.q.clone().invert());
       const delta = rig.palm('Right').sub(rig.pos('RightHand'))
         .applyQuaternion(rig.quat('RightHand').invert()).applyQuaternion(wristQ);
-      rig.ik('RightHand', p.clone().sub(delta), { weight });
+      rig.ik('RightHand', this.anchorWorld('grip').sub(delta), { weight });
       rig.setWorldQuaternion('RightHand', wristQ, weight);
     }
     if (this.leftIK > 0) {

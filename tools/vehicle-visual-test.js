@@ -6,7 +6,9 @@ const canvas=document.getElementById('view');
 const status=document.getElementById('status');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(1);
-renderer.setSize(1440,900,false);
+const scale=Number(new URLSearchParams(location.search).get('scale')) || 1;
+renderer.setSize(1440*scale,900*scale,false);
+renderer.localClippingEnabled=true;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.2;
@@ -28,6 +30,7 @@ scene.add(ground);
 
 const camera=new THREE.PerspectiveCamera(62,1440/900,0.025,1500);
 const world={
+  groundHeightAt:()=>0,
   bounds:1600,
   colliders:[],
   bvhWorld:null,
@@ -133,6 +136,7 @@ async function load(kind){
   if(!vehicle)throw new Error('VehicleSystem.spawn failed: '+kind);
   current=vehicle;
   system.driver=vehicle;
+  vehicle.activeSeat=vehicle.interactionAnchors.driverSeat;
   const lights=vehicle.cabinLights;
   const base={
     height:vehicle.interiorCamera.height,
@@ -322,6 +326,7 @@ window.__vehicleVisualTest={
       }
     }
     if(!player.char._isBuilt)throw new Error('npc_core_001 player rig not ready for traversal tests');
+    await player.char.weaponReady;
     player.actionAnimation=null;
     player.firstPerson=false;
     player.char.setFirstPerson(false);
@@ -396,6 +401,7 @@ window.__vehicleVisualTest={
       }
     }
     if(!player.char._isBuilt)throw new Error('npc_core_001 player rig not ready for punch test');
+    await player.char.weaponReady;
     player.actionAnimation=null;
     player.firstPerson=false;
     player.char.setFirstPerson(false);
@@ -410,14 +416,14 @@ window.__vehicleVisualTest={
     const result={
       started,
       pose:player.char._poseMode,
-      weaponHidden:player.char.weaponMount?.visible===false,
+      weaponStowed:player.char.weaponState==='unarmed',
       clipDuration:player.char.getActionDuration('punch'),
     };
     report.punch=result;
     player.actionAnimation=null;
     player.char.setState(player.getState(),1/60);
     player.char.update(1/60);
-    if(player.char.weaponMount)player.char.weaponMount.visible=true;
+
     render();
     return result;
   },
@@ -451,7 +457,9 @@ window.__vehicleVisualTest={
       seats:vehicle.interactionAnchors?.seats?.map(s=>({id:s.id,name:s.name,role:s.role,row:s.row,accepted:s.accepted,estimated:s.estimated}))||[],
       doors:vehicle.interactionAnchors?.doorCandidates?.map(d=>d.name)||[],
     };
+    await player.char.weaponReady;
     const ok=system.enter(vehicle,player);
+    result.instant=ok&&!system._enterState&&system.driver===vehicle;
     report.vehicleTransitions[kind]={...result,entryStarted:ok};
     if(!ok)throw new Error(kind+' entry refused: '+JSON.stringify(result));
     render();
@@ -520,17 +528,22 @@ window.__vehicleVisualTest={
       if(seat.role!=='driver')system.update(1/60,{forward:1,right:1,jump:true},player);
       const passengerControlsLocked=seat.role==='driver'||vehicle.speed===speedBeforePassengerInput;
 
-      // Capture the actual seated rig before dismounting. The camera looks in
-      // through the nearest side rather than trusting the action state alone.
-      const occupantWorld=player.char.root.getWorldPosition(new THREE.Vector3());
-      const localSide=seat.anchors.occupant.x>=0?1:-1;
-      const cameraLocal=new THREE.Vector3(
-        seat.anchors.occupant.x+localSide*(vehicle.half.x+0.35),
-        seat.anchors.occupant.y+0.78,
-        seat.anchors.occupant.z+0.28,
-      );
+      // The opaque bus windows hide occupants from exterior audit views.
+      // Inspect each passenger from the aisle, facing the actual seat front.
+      clearWheelDiagnostics();
+      for (const helper of interactionHelpers) scene.remove(helper);
+      interactionHelpers=[];
+      const hip = seat.anchors.occupant;
+      const sideSign = Math.sign(hip.x) || 1;
+      const facing = seat.anchors.seatFacing?.z < 0 ? -1 : 1;
+      const cameraLocal = kind === 'bike'
+        ? new THREE.Vector3(1.6, hip.y + .58, hip.z + .74)
+        : new THREE.Vector3(kind === 'bus' ? .07 - .28 * sideSign : -.38 * sideSign,
+            hip.y + .44, hip.z + facing * (kind === 'bus' ? .62 : .31));
+      camera.fov = kind === 'bike' ? 61 : 82;
+      camera.updateProjectionMatrix();
       camera.position.copy(vehicle.root.localToWorld(cameraLocal));
-      camera.lookAt(occupantWorld.clone().add(new THREE.Vector3(0,0.7,0)));
+      camera.lookAt(vehicle.root.localToWorld(hip.clone().add(new THREE.Vector3(0,.18,0))));
       scene.updateMatrixWorld(true);
       render();
       const screenshotDataUrl=renderer.domElement.toDataURL('image/png');

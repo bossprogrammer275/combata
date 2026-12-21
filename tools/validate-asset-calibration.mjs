@@ -4,7 +4,7 @@
  *
  * Usage:
  *   pnpm validate:asset-calibration -- data/models/assets/others/modular_bridge__low_poly__game_ready_/scene.gltf
- *   pnpm validate:asset-calibration -- data/models/cars/tesla_cybertruk_low_poly/scene.gltf
+ *   pnpm validate:asset-calibration -- data/models/cars/iveco_daily_van_2014.glb
  */
 import fs from 'node:fs';
 import path from 'node:path';

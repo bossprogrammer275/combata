@@ -1,3 +1,4 @@
+import {damageBody,impact} from './impacts.js';
 // Physics engine wrapper around Rapier.js (WASM).
 // Provides: world simulation, character controller, vehicle controller, raycasting.
 import * as THREE from 'three';
@@ -6,6 +7,11 @@ import { createPowertrainState, stepVehiclePowertrain } from './vehicle-powertra
 
 let RAPIER = null; // Rapier WASM module (high-level API)
 
+// Character controllers still sweep against vehicles and props. Exclude
+// the kinematic capsules from their solver so a walking character doesn't
+// act like a fixed wall. Gameplay impulses use the character's finite mass.
+const ACTOR_SOLVER = 0x00010001;
+const BODY_SOLVER = 0x00020002;
 const FIXED_STEP = 1 / 120;
 const MAX_FRAME_STEP = 0.1;
 const MAX_SUBSTEPS = 12;
@@ -85,6 +91,22 @@ export class Physics {
       if (typeof beforeSubstep === 'function') beforeSubstep(FIXED_STEP);
       this.world.timestep = FIXED_STEP;
       this.world.step(this._eventQueue);
+      for(const body of this._vehicleBodies.values()){
+        if(!body.vehicle||body.isSleeping())continue;
+        for(let i=0;i<body.numColliders();i++){
+          const shape=body.collider(i);
+          this.world.contactPairsWith(shape,other=>{
+            const prop=other.parent()?.prop;
+            this.world.contactPair(shape,other,manifold=>{
+              if(Math.abs(manifold.normal().y)>.7)return;
+              let impulse=0;
+              for(let j=0;j<manifold.numContacts();j++)impulse+=Math.abs(manifold.contactImpulse(j));
+              damageBody(body.vehicle,impulse/body.vehicle.mass);
+              if(prop)damageBody(prop,impulse/prop.mass);
+            });
+          });
+        }
+      }
       for (const body of this._vehicleBodies.values()) {
         body._openWorldCurrentPose = captureVehiclePose(
           body,
@@ -100,6 +122,14 @@ export class Physics {
       0,
       1,
     );
+    for(const prop of this.props||[]){
+      const next=prop.body.translation();
+      const diff=new THREE.Vector3(next.x,next.y,next.z).sub(prop.center);
+      if(diff.lengthSq()<1e-10)continue;
+      prop.bvh?._unindexAABB(prop);
+      prop.center.add(diff);prop.mesh.position.add(diff);prop.mesh.updateMatrix();prop.min.add(diff);prop.max.add(diff);
+      prop.bvh?.indexAABB(prop);
+    }
     return substeps;
   }
 
@@ -160,6 +190,7 @@ export class Physics {
       const cx = oriented ? oriented.center.x : (min.x + max.x) / 2;
       const cy = oriented ? oriented.center.y : (min.y + max.y) / 2;
       const cz = oriented ? oriented.center.z : (min.z + max.z) / 2;
+      if(this.registerProp(source,cx,cy,cz,hx,hy,hz)){count++;continue;}
       const desc = RAPIER.ColliderDesc.cuboid(hx, hy, hz)
         .setTranslation(cx, cy, cz)
         .setFriction(source.type === 'road_surface' ? 0.72 : 0.8)
@@ -179,6 +210,17 @@ export class Physics {
     else this._staticBatchBodies.push(body);
     console.log(`[Physics] Registered ${count} static colliders in ${count ? 1 : 0} fixed batch body`);
     return count;
+  }
+
+  registerProp(source,cx,cy,cz,hx,hy,hz){
+      if(!source.mesh || !(source.mass>0)) return false;
+        // Constrain rotation so the climb footprint stays axis-aligned.
+        const rb=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(cx,cy,cz)
+          .enabledRotations(false,false,false).setLinearDamping(1.1).setCcdEnabled(true));
+        const shape=this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setMass(source.mass).setSolverGroups(BODY_SOLVER).setFriction(.55),rb);
+        source.center=new THREE.Vector3(cx,cy,cz);rb.prop=source;source.body=rb;source.integrity=100;
+        source.physicsCollider={rigidBody:rb,handle:shape.handle,_collider:shape};
+        (this.props??=[]).push(source);return true;
   }
 
   registerStreamingChunk(colliders = [], surfaces = []) {
@@ -205,6 +247,9 @@ export class Physics {
       const cx = oriented ? oriented.center.x : (min.x + max.x) / 2;
       const cy = oriented ? oriented.center.y : (min.y + max.y) / 2;
       const cz = oriented ? oriented.center.z : (min.z + max.z) / 2;
+      if(this.registerProp(source,cx,cy,cz,hx,hy,hz)){
+        batch.colliders.push(source);batch.count++;continue;
+      }
       const desc = RAPIER.ColliderDesc.cuboid(hx, hy, hz)
         .setTranslation(cx, cy, cz)
         .setFriction(0.8)
@@ -265,6 +310,7 @@ export class Physics {
     const bodyIndex = this._staticBatchBodies.indexOf(batch.body);
     if (bodyIndex >= 0) this._staticBatchBodies.splice(bodyIndex, 1);
     for (const source of [...(batch.colliders || []), ...(batch.surfaces || [])]) {
+      if(source.body?.prop===source)this.removeCollider(source.physicsCollider);
       if (source.physicsCollider?.rigidBody === batch.body) source.physicsCollider = null;
     }
     batch.body = null;
@@ -322,6 +368,11 @@ export class Physics {
       if (entry.userData?.physicsCollider === entry) entry.userData.physicsCollider = null;
       return;
     }
+    const prop=entry.rigidBody?.prop;
+    if(prop){
+      this.props=this.props.filter(p=>p!==prop);
+      prop.body=prop.physicsCollider=null;
+    }
     if (entry.rigidBody) this.world.removeRigidBody(entry.rigidBody);
   }
 
@@ -350,7 +401,7 @@ export class Physics {
     // The body origin is the player's FEET, so the collider is lifted by half
     // the capsule height (0.49 + 0.42 = 0.91m). Without this offset the whole
     // capsule sits below the feet and the character floats ~0.9m in the air.
-    const colliderDesc = RAPIER.ColliderDesc.capsule(0.49, 0.42)
+    const colliderDesc = RAPIER.ColliderDesc.capsule(0.49, 0.42).setSolverGroups(ACTOR_SOLVER)
       .setTranslation(0, 0.91, 0)
       .setFriction(0.0)
       .setRestitution(0.0);
@@ -369,7 +420,27 @@ export class Physics {
 
   // Move the player using the character controller.
   // Uses computeColliderMovement with the player's collider handle.
-  movePlayer(dx, dy, dz) {
+  pushProps(controller,actor,dt){
+    const mass=actor?.mass||76;
+    if(!this.props?.length)return;
+    for(let i=0;i<controller.numComputedCollisions();i++){
+      const hit=controller.computedCollision(i);
+      const body=hit.collider?.parent();
+      if(!body?.prop||Math.abs(hit.normal1.y)>.45)continue;
+      const speed=Math.max(0,-(hit.translationDeltaRemaining.x*hit.normal1.x+hit.translationDeltaRemaining.z*hit.normal1.z)/Math.max(.001,dt));
+      if(speed<.02) continue;
+      const contact=impact(speed,mass,body.prop.mass);
+      const hardHit=speed>3.3 && actor && !actor.hitCooldown && !actor.propContact;
+      const impulse=hardHit?contact.impulse:Math.min(contact.impulse,dt*mass*speed*4);
+      if(hardHit){
+        damageBody(body.prop,contact.deltaB);
+        if(contact.deltaA>1.5)actor.propContact={normal:new THREE.Vector3(hit.normal1.x,0,hit.normal1.z).normalize(),delta:contact.deltaA};
+      }
+      body.applyImpulse({x:-hit.normal1.x*impulse,y:0,z:-hit.normal1.z*impulse},true);
+    }
+  }
+
+  movePlayer(dx, dy, dz, actor=null, dt=1/60) {
     if (!this._playerBody || !this._playerController || !this._playerCollider) {
       return { ground: false, position: new THREE.Vector3(), movement: new THREE.Vector3() };
     }
@@ -382,6 +453,7 @@ export class Physics {
       desiredTranslation,
     );
 
+    this.pushProps(this._playerController,actor,dt);
     const correctedMovement = this._playerController.computedMovement();
     const grounded = this._playerController.computedGrounded();
     const pos = this._playerBody.translation();
@@ -440,7 +512,7 @@ export class Physics {
         .setCanSleep(false),
     );
     const collider = this.world.createCollider(
-      RAPIER.ColliderDesc.capsule(halfHeight, radius)
+      RAPIER.ColliderDesc.capsule(halfHeight, radius).setSolverGroups(ACTOR_SOLVER)
         .setTranslation(0, height * 0.5, 0)
         .setFriction(0)
         .setRestitution(0),
@@ -455,7 +527,7 @@ export class Physics {
     return entry;
   }
 
-  moveNpcController(entry, dx, dy, dz) {
+  moveNpcController(entry, dx, dy, dz, actor=null, dt=1/60) {
     if (!entry?.alive || !entry.body || !entry.controller || !entry.collider) return null;
     const current = entry.body.translation();
     entry.controller.computeColliderMovement(entry.collider, {
@@ -463,6 +535,7 @@ export class Physics {
       y: Number.isFinite(dy) ? dy : 0,
       z: Number.isFinite(dz) ? dz : 0,
     });
+    this.pushProps(entry.controller,actor,dt);
     const movement = entry.controller.computedMovement();
     const next = {
       x: current.x + movement.x,
@@ -531,7 +604,8 @@ export class Physics {
     if (dynamic) {
       desc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(x, y + centerY, z)
-        .setLinearDamping(0.08)
+        // Tyre rolling resistance and aerodynamic drag are applied explicitly.
+        .setLinearDamping(0.008)
         .setAngularDamping(options.angularDamping ?? 0.95)
         .setCcdEnabled(true)
         .enabledRotations(true, true, true)
@@ -572,6 +646,7 @@ export class Physics {
         )
         // Low chassis-contact friction avoids a full-width box sticking to
         // the ground. Lateral tyre grip is applied explicitly in controls.
+        .setSolverGroups(BODY_SOLVER)
         .setFriction(dynamic ? 0.12 : 0.95)
         .setRestitution(0);
       this.world.createCollider(cd, body);
@@ -665,7 +740,7 @@ export class Physics {
     let forwardSpeed = velocity.x * forward.x + velocity.z * forward.z;
     let lateralSpeed = velocity.x * right.x + velocity.z * right.z;
     let horizontalSpeed = Math.hypot(velocity.x, velocity.z);
-    const mass = Math.max(600, body.mass());
+    const mass = Math.max(1, body.mass());
     const throttle = THREE.MathUtils.clamp(controls.throttle || 0, -1, 1);
     const rawSteer = THREE.MathUtils.clamp(controls.steer || 0, -1, 1);
     const steer = Math.abs(rawSteer) < 0.02 ? 0 : rawSteer;
@@ -719,7 +794,7 @@ export class Physics {
         y: translation.y + localOffset.y,
         z: translation.z + localOffset.z,
       };
-      const radius = THREE.MathUtils.clamp(wheel.radius || 0.32, 0.18, 0.5);
+      const radius = THREE.MathUtils.clamp(wheel.radius || 0.32, 0.18, 0.65);
       const maxRay = radius + restLength + travel;
       const maxCompression = Math.max(travel * 0.55, radius * 1.25);
       const ray = new RAPIER.Ray(hardpoint, { x: 0, y: -1, z: 0 });
@@ -1311,6 +1386,7 @@ export class Physics {
     this._playerBody = null;
     this._playerCollider = null;
     this._playerController = null;
+    this.props=[];
     this._vehicleBodies.clear();
     this._eventQueue = null;
     this._accumulator = 0;

@@ -405,7 +405,20 @@
   #seat-picker b{margin-right:8px;border-right:1px solid #777;padding-right:7px}
   #seat-picker .current{background:#ffcf6a;color:#101318;font-weight:bold}
   #seat-picker small{color:#c1c7cb;letter-spacing:1px;font-size:9px}
-  #vehicle-prompt{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#ffcf6a;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
+  #vehicle-prompt{
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;
+    max-width:calc(100vw - 484px);width:max-content;padding:8px 12px;
+    font:600 10px/1.5 "Segoe UI",Arial,sans-serif;letter-spacing:.8px;text-align:center;
+    color:#fff;background:rgba(8,12,10,.78);border:1px solid rgba(226,232,224,.16);
+    border-radius:4px;pointer-events:none
+  }
+  #hud.in-vehicle :is(#hud-control-hint,#ammo-panel,#reload-hint){display:none!important}
+  #speedometer{background:radial-gradient(circle at 50% 56%,#08100deb 0%,#08100dcb 52%,transparent 64%)}
+  @media(max-width:780px){
+    #vehicle-prompt{max-width:90vw;bottom:8px;font-size:9px}
+    #hud.in-vehicle #health-panel{bottom:64px}
+    #speedometer{bottom:58px!important;transform:scale(.82);transform-origin:bottom right}
+  }
   #loot-prompt{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#ffd24a;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
   #loot-prompt.hidden{display:none}
   #climb-prompt{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);font-size:16px;font-weight:600;letter-spacing:2px;color:#88ffcc;display:block;text-shadow:0 2px 8px #000;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:10}
@@ -696,8 +709,8 @@
 
     <div class="controls-mini">
       <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>LMB</b> fire</span>
-      <span><b>RMB</b> aim</span><span><b>R</b> reload</span><span><b>SPACE</b> jump</span><span><b>C</b> crouch</span>
-      <span><b>Q</b> sling rifle</span><span><b>P / H</b> punch / guard</span><span><b>J</b> practice opponent</span><span><b>V</b> 3rd/1st person</span><span><b>K</b> garage &amp; wardrobe</span><span><b>M</b> Cybertruck mode</span><span><b>F</b> climb</span><span><b>[ ]</b> recolor</span>
+      <span><b>RMB</b> aim</span><span><b>R</b> reload</span><span><b>SPACE</b> climb / jump</span><span><b>C</b> crouch</span>
+      <span><b>Q</b> sling rifle</span><span><b>P / H</b> punch / guard</span><span><b>J</b> practice opponent</span><span><b>V</b> 3rd/1st person</span><span><b>K</b> garage &amp; wardrobe</span><span><b>E</b> use seat</span><span><b>T / N</b> bus aisle / call passenger</span><span><b>I / L</b> hood / boot</span><span><b>Shift / C</b> helicopter up / down</span><span><b>[ ]</b> recolor</span>
     </div>
   </div>
 </div>

@@ -1,3 +1,4 @@
+import {rifleArms} from './rifle-arms.js';
 // Weapons: procedural viewmodels, firing, ADS, recoil, reload, tracers.
 import * as THREE from 'three';
 import { cloneGunModel } from '../data/models/npc/npc_core_001/npc-interaction/weapon.js';
@@ -76,6 +77,7 @@ export class WeaponSystem {
       flash.scale.setScalar(0.12);
       gun.add(flash);
       this.mesh = mount;
+      this.updateArms=rifleArms(character,gun);
       this.muzzle = muzzle;
       this.flash = flash;
       mount.position.copy(this.hipPos());
@@ -94,6 +96,7 @@ export class WeaponSystem {
       && !this._game.vehicles?.driver && !this._game.vehicles?._enterState;
     if (this.mesh) this.mesh.visible = equipped;
     this.rig.visible = !!this._game?.player?.firstPerson && equipped;
+    if(this.rig.visible)this.updateArms?.();
   }
 
   equip(i = 0, instant = false) {
@@ -112,7 +115,7 @@ export class WeaponSystem {
     return true;
   }
 
-  hipPos() { return new THREE.Vector3(0.22, -0.2, -0.42); }
+  hipPos() { return new THREE.Vector3(0.135, -0.18, -0.32); }
   get def() { return this.defs[0]; }
 
   swap() {

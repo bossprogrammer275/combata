@@ -14,27 +14,38 @@ export class SeatPicker {
           ? preferred
           : system.nearest(p.pos.x, p.pos.z, 4.5))) ||
       null;
-    if (car === this.car) return;
+    const seats = car?.interactionAnchors.seats.filter((s) => !s.reserved && !s.aisleOnly && s.id) || [];
+    if (car === this.car && seats.length === this.seats.length && seats.every((s, i) => this.seats[i] === s))
+      return;
     this.car = car;
-    this.seats = car?.interactionAnchors.seats.filter((s) => !s.reserved && s.id) || [];
+    this.seats = seats;
     this.host.hidden = !this.seats.length;
     if (this.host.hidden) return;
     const title = document.createElement('strong'),
       choices = document.createElement('div'),
       hint = document.createElement('small');
     title.textContent = car.kind.toUpperCase() + '  /  CHOOSE SEAT';
-    hint.textContent = 'NUMBER OR SCROLL TO SELECT    ·    E TO ENTER';
+    hint.textContent =
+      car.kind === 'bus'
+        ? 'E ENTER   ·   T EXPLORE ALL SEATS   ·   N CALL PASSENGER'
+        : 'NUMBER OR SCROLL TO SELECT    ·    E TO ENTER';
     this.host.replaceChildren(title, choices, hint);
     this.items = this.seats.map((seat, i) => {
       const option = document.createElement('span');
       const key = document.createElement('b');
       key.textContent = i + 1;
       const label =
-        seat.id === 'driver'
-          ? 'Driver · Left'
-          : seat.id === 'front-passenger'
-            ? 'Front · Right'
-            : seat.id.replace('third', 'Row 3').replace('middle', 'Row 2').replace('-', ' · ');
+        car.kind === 'bike'
+          ? 'Rider'
+          : car.kind === 'bus' && seat.id === 'front-passenger'
+            ? 'Left · Forward'
+            : seat.id === 'driver'
+              ? car.kind === 'heli'
+                ? 'Pilot · Left'
+                : 'Driver · Left'
+              : seat.id === 'front-passenger'
+                ? 'Front · Right'
+                : seat.id.replace('third', 'Row 3').replace('middle', 'Row 2').replace('-', ' · ');
       option.append(key, label);
       choices.append(option);
       return option;

@@ -24,20 +24,42 @@ export function paintCar(model, kind, style) {
     const base = originals.get(m) || m.material;
     const name = base.name;
     const wheel = m.parent.userData.wheelSpinner;
-    const rim = wheel && /Wheel1A|rim|material_7$|BodySG/i.test(name);
+    const zone = m.userData.paintZone;
+    const rotor = kind === 'heli' && (zone === 'rotor' || zone === 'tail');
+    if (kind === 'heli' && !rotor && zone !== 'airframe') return;
+    const rim = rotor || (wheel && /Wheel1A|rim|material_7$|BodySG/i.test(name));
     const body =
       !wheel &&
-      (/Paint_Material|^body(_2)?$|BodySG/i.test(name) || (kind === 'cybertruck' && name === 'material_9'));
+      !rotor &&
+      /Paint_Material|^body(_2)?$|BodySG|Body_exterior_1|Front_door|Back_door|Lateral_door|^RoAZ_5236$|^Main2$|^mat_0-ah6/i.test(
+        name,
+      );
     if (!rim && !body) return;
     originals.set(m, base);
     if (m.material !== base) m.material.dispose();
     m.material = base;
-    const tint = rim ? style.rim : style.paint;
+    const tint = rotor ? style.rotor : rim ? style.rim : style.paint;
     if (!tint && (rim || !style.finish || style.finish === 'Factory')) return;
     const key = base.id + '-' + rim;
     if (!variants.has(key)) {
       const mat = base.clone();
-      if (tint && (rim || kind === 'lambo')) {
+      if (tint && kind === 'heli') {
+        // Preserve panel lines on the dark atlas. Only the imported hull and
+        // blades have dye zones. Leave windows and flight instruments alone.
+        mat.customProgramCacheKey = () => 'mh6-dye';
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.dye = { value: new T.Color(tint) };
+          shader.fragmentShader =
+            'uniform vec3 dye;\n' +
+            shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              `#include <map_fragment>
+             float brightness=dot(diffuseColor.rgb, vec3(.299,.587,.114));
+             diffuseColor.rgb=mix(diffuseColor.rgb,dye*clamp(.18+brightness*4.,.18,1.3),
+               smoothstep(.001,.02,brightness)*(1.-smoothstep(.45,.80,brightness)));`,
+            );
+        };
+      } else if (tint && (rim || kind !== 'bugatti')) {
         // These files share an atlas with tyres, inlets and trim.
         mat.customProgramCacheKey = () => (rim ? 'alloy' : 'enamel');
         mat.onBeforeCompile = (shader) => {

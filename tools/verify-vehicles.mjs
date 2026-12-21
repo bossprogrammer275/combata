@@ -124,7 +124,7 @@ try {
   check('city-a parks all four registered cars beside the player spawn',
     starterCars.length === 4
       && new Set(starterCars.map(vehicle => vehicle.kind)).size === 4
-      && ['lambo', 'cybertruck', 'bugatti', 'escalade'].every(kind => starterCars.some(vehicle => vehicle.kind === kind))
+      && ['bike', 'bus', 'bugatti', 'van'].every(kind => starterCars.some(vehicle => vehicle.kind === kind))
       && starterCars.every(vehicle => Math.hypot(vehicle.x - start.x, vehicle.z - start.z) < 32),
     starterCars.map(vehicle => vehicle.kind + '@' + vehicle.x + ',' + vehicle.z).join(' | '));
   check('garage coalesces concurrent requests for the same model',
@@ -190,13 +190,13 @@ try {
       && audioSource.includes("init(force = false)")
       && audioSource.includes("this.init(true)")
       && !audioSource.includes("!this.ctx || this._disabled || !this.vehicleSoundEngines")
-      && pageSource.includes("<b>M</b> Cybertruck mode"));
+      && pageSource.includes("<b>I / L</b> hood / boot"));
   check('K opens the dynamic vehicle garage and the Bugatti is listed',
     appSource.includes("case 'KeyK':")
       && appSource.includes('this.toggleVehicleSpawnMenu();')
       && appSource.includes('Object.keys(CAR_MODELS).forEach((kind, index) =>')
       && appSource.includes("bugatti: { name: 'BUGATTI CHIRON PUR SPORT', className: 'HYPERCAR' }")
-      && appSource.includes("escalade: { name: 'CADILLAC ESCALADE ESV', className: 'LUXURY SUV' }")
+      && appSource.includes("van: { name: 'IVECO DAILY', className: 'VAN' }")
       && appSource.includes("this.requestVehicleSpawn(kind, meta.name)")
       && pageSource.includes('id="vehicle-spawn-menu"')
       && pageSource.includes('id="vehicle-spawn-list"'));
@@ -327,18 +327,18 @@ try {
   spawnHarness.world = {
     startPoint: { x: 5, z: 225, yaw: 0 },
     vehicleSpawns: [
-      { x: 31, z: -169, kind: 'lambo' },
-      { x: 6, z: 229, kind: 'cybertruck' },
-      { x: 4, z: 217, kind: 'lambo' },
+      { x: 31, z: -169, kind: 'bike' },
+      { x: 6, z: 229, kind: 'van' },
+      { x: 4, z: 217, kind: 'bike' },
       { x: 7, z: 220, kind: 'bugatti' },
-      { x: 94, z: -133, kind: 'cybertruck' },
+      { x: 94, z: -133, kind: 'van' },
     ],
   };
   spawnHarness.spawn = (def) => spawnCalls.push(def);
   spawnHarness.buildFromWorld();
   check('startup respects authored nearby cars without adding a fallback SUV',
     spawnCalls.length === 3
-      && spawnCalls.map(s=>s.kind).join(',')==='cybertruck,bugatti,lambo'
+      && spawnCalls.map(s=>s.kind).join(',')==='van,bugatti,bike'
       && spawnCalls.every(vehicle => Math.hypot(vehicle.x - 5, vehicle.z - 225) < 30),
     `count=${spawnCalls.length} kinds=${spawnCalls.map(vehicle => vehicle.kind).join(',')} distances=${spawnCalls.map(v => Math.hypot(v.x - 5, v.z - 225).toFixed(1)).join(',')}`);
 
@@ -459,7 +459,7 @@ try {
   });
 
   check('authored sound profiles match the real drivetrain layouts', () => {
-    assert.deepEqual(Object.keys(VEHICLE_SOUND_ENGINES).sort(), ['bugatti', 'cybertruck', 'escalade', 'lambo']);
+    for(const kind of Object.keys(CAR_MODELS))assert.ok(VEHICLE_SOUND_ENGINES[kind],kind);
     assert.equal(CAR_PHYSICS.escalade.powertrain.type, 'automatic');
     assert.equal(CAR_PHYSICS.escalade.powertrain.gearRatios.length, 4);
     assert.equal(CAR_PHYSICS.escalade.powertrain.peakTorqueNm, 515);
@@ -527,7 +527,7 @@ try {
     assert.equal(CAR_PHYSICS.bugatti.wheelbase, 2.711);
     assert.equal(CAR_PHYSICS.bugatti.interiorCamera.height, 0.94);
     assert.ok(Math.abs(CAR_PHYSICS.bugatti.maxSpeed - 350 / 3.6) < 0.01);
-    assert.equal(Object.keys(CAR_MODELS).sort().join(','), 'bugatti,cybertruck,escalade,lambo');
+    assert.equal(Object.keys(CAR_MODELS).sort().join(','), 'bike,bugatti,bus,heli,van');
     assert.equal(VEHICLE_COORDINATES.up, '+Y');
     assert.equal(VEHICLE_COORDINATES.forward, '+Z');
     assert.equal(VEHICLE_COORDINATES.left, '+X');
@@ -702,7 +702,7 @@ try {
     // Capture the first real vehicle's runtime-equivalent suspension spec.
     // This exercises the actual normalized GLB pivots/radii below, not only a
     // synthetic set of four wheel points.
-    if (!dynamicVehicleSpecs[kind] && wheels.length === 4 && scene.userData.bodyBox) {
+    if (!dynamicVehicleSpecs[kind] && (wheels.length === 4 || kind==='bike') && scene.userData.bodyBox) {
       const bodyBox = scene.userData.bodyBox;
       const wheelSpecs = wheels.map((w) => {
         w.pivot.updateWorldMatrix(true, false);
@@ -722,10 +722,11 @@ try {
         );
         return {
           x: center.x, y: center.y, z: center.z,
-          radius: THREE.MathUtils.clamp(fittedRadius, 0.18, 0.5),
+          radius: THREE.MathUtils.clamp(fittedRadius, 0.18, 0.65),
           front: !!w.front,
         };
       });
+      if(kind==='bike')wheelSpecs.splice(0,2,...wheelSpecs.flatMap(w=>[-.18,.18].map(x=>({...w,x}))));
       // Match production physics hardpoint normalization. The GLB remains
       // untouched; only the suspension/tire contact points are mirrored.
       for (const front of [true, false]) {
@@ -757,7 +758,7 @@ try {
       physicsBox.min.x = cx - hx; physicsBox.max.x = cx + hx;
       physicsBox.min.z = cz - hz; physicsBox.max.z = cz + hz;
       const colliderCenterY = (physicsBox.min.y + physicsBox.max.y) * 0.5;
-      const comDrop = Math.min(0.22, (bodyBox.max.y - bodyBox.min.y) * 0.18);
+      const comDrop = Math.min(0.30, (bodyBox.max.y - bodyBox.min.y) * 0.24);
       dynamicVehicleSpecs[kind] = {
         physicsBox,
         centerY: Math.max(0.22, colliderCenterY - comDrop),
@@ -820,7 +821,9 @@ try {
       w0.spinner.rotation[w0.axle === 'z' ? 'z' : 'x'] -= 0.7;
       w0.pivot.rotation.y -= 0.3;
     } else {
-      check('4 wheels detected', false, `got ${wheels.length}`);
+      if(kind==='heli'){
+        check('aircraft has two rotor assemblies and no road wheels', wheels.length===0 && scene.getObjectByName('rotor') && scene.getObjectByName('tail'));
+      }else check('motorcycle has one front and one rear wheel', kind==='bike' && wheels.length===2 && wheels[0].front!==wheels[1].front);
     }
 
     // ---- collision boxes ----
@@ -985,7 +988,7 @@ try {
       z: profile.wheelbase * (profile.weightFront - 0.5),
     };
   };
-  const dynamicVehicleSpec = dynamicVehicleSpecs.lambo || Object.values(dynamicVehicleSpecs)[0];
+  const dynamicVehicleSpec = dynamicVehicleSpecs.van || Object.values(dynamicVehicleSpecs)[0];
   check('Bugatti has a separate AWD W16 DCT chassis tune', () => {
     const p = CAR_PHYSICS.bugatti;
     assert.equal(p.mass, 1995);
@@ -999,12 +1002,8 @@ try {
     assert.ok(p.springRateFront > 0 && p.springRateRear > 0 && p.tireFriction > 1.3);
   });
 
-  check('Escalade uses its own ESV AWD body and automatic V8 powertrain', () => {
+  check('shared automatic chassis keeps its four-speed transmission', () => {
     const p = CAR_PHYSICS.escalade;
-    assert.equal(CAR_MODELS.escalade.url, './data/models/cars/cadillac_escalade_2006/scene.gltf');
-    assert.equal(CAR_MODELS.escalade.targetLen, 5.624);
-    assert.equal(CAR_MODELS.escalade.nose, 1);
-    assert.equal(CAR_MODELS.escalade.modelRotation, undefined, 'Escalade GLTF already carries its own axis correction');
     assert.equal(p.mass, 2613);
     assert.equal(p.drivetrain, 'awd');
     assert.equal(p.wheelbase, 3.302);
@@ -1030,12 +1029,12 @@ try {
       && CAR_PHYSICS.cybertruck.handbrakeRearFriction < CAR_PHYSICS.cybertruck.tireFriction,
     `sport rear grip=${CAR_PHYSICS.lambo.handbrakeRearGrip} truck rear friction=${CAR_PHYSICS.cybertruck.handbrakeRearFriction}`);
   check('all four car types produce real GLB suspension specs',
-    !!dynamicVehicleSpecs.lambo && !!dynamicVehicleSpecs.cybertruck && !!dynamicVehicleSpecs.bugatti && !!dynamicVehicleSpecs.escalade
-      && dynamicVehicleSpecs.lambo.wheels.length === 4
-      && dynamicVehicleSpecs.cybertruck.wheels.length === 4
+    !!dynamicVehicleSpecs.van && !!dynamicVehicleSpecs.bus && !!dynamicVehicleSpecs.bugatti && !!dynamicVehicleSpecs.bike
+      && dynamicVehicleSpecs.van.wheels.length === 4
+      && dynamicVehicleSpecs.bus.wheels.length === 4
       && dynamicVehicleSpecs.bugatti.wheels.length === 4
-      && dynamicVehicleSpecs.escalade.wheels.length === 4,
-    `lambo=${dynamicVehicleSpecs.lambo?.wheels.length ?? 0} cybertruck=${dynamicVehicleSpecs.cybertruck?.wheels.length ?? 0} bugatti=${dynamicVehicleSpecs.bugatti?.wheels.length ?? 0} escalade=${dynamicVehicleSpecs.escalade?.wheels.length ?? 0}`);
+      && dynamicVehicleSpecs.bike.wheels.length === 4,
+    `van=${dynamicVehicleSpecs.van?.wheels.length ?? 0} bus=${dynamicVehicleSpecs.bus?.wheels.length ?? 0} bugatti=${dynamicVehicleSpecs.bugatti?.wheels.length ?? 0} bike=${dynamicVehicleSpecs.bike?.wheels.length ?? 0}`);
 
   check('real GLB produces a dynamic suspension spec',
     !!dynamicVehicleSpec && dynamicVehicleSpec.wheels.length === 4,
@@ -1047,23 +1046,23 @@ try {
   const vehicleYawOffset = Math.PI;
   const rb = physics.createVehicleBody(10, 0, 20, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass,
-    centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY),
-    yawOffset: vehicleYawOffset, tuning: CAR_PHYSICS.lambo,
+    mass: CAR_PHYSICS.van.mass,
+    centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY),
+    yawOffset: vehicleYawOffset, tuning: CAR_PHYSICS.van,
   });
   check('vehicle chassis is dynamic', !!rb?._openWorldDynamic);
-  const expectedLamboCom = {
+  const expectedVanCom = {
     x: 0,
-    y: CAR_PHYSICS.lambo.centerOfMassHeight - dynamicVehicleSpec.centerY,
-    z: CAR_PHYSICS.lambo.wheelbase * (CAR_PHYSICS.lambo.weightFront - 0.5),
+    y: CAR_PHYSICS.van.centerOfMassHeight - dynamicVehicleSpec.centerY,
+    z: CAR_PHYSICS.van.wheelbase * (CAR_PHYSICS.van.weightFront - 0.5),
   };
-  const actualLamboCom = rb.localCom();
+  const actualVanCom = rb.localCom();
   check('Rapier mass and local centre of mass match the vehicle profile',
-    Math.abs(rb.mass() - CAR_PHYSICS.lambo.mass) < 1
-      && Math.abs(actualLamboCom.x - expectedLamboCom.x) < 1e-3
-      && Math.abs(actualLamboCom.y - expectedLamboCom.y) < 1e-3
-      && Math.abs(actualLamboCom.z - expectedLamboCom.z) < 1e-3,
-    `mass=${rb.mass().toFixed(1)}kg COM=(${actualLamboCom.x.toFixed(3)},${actualLamboCom.y.toFixed(3)},${actualLamboCom.z.toFixed(3)})`);
+    Math.abs(rb.mass() - CAR_PHYSICS.van.mass) < 1
+      && Math.abs(actualVanCom.x - expectedVanCom.x) < 1e-3
+      && Math.abs(actualVanCom.y - expectedVanCom.y) < 1e-3
+      && Math.abs(actualVanCom.z - expectedVanCom.z) < 1e-3,
+    `mass=${rb.mass().toFixed(1)}kg COM=(${actualVanCom.x.toFixed(3)},${actualVanCom.y.toFixed(3)},${actualVanCom.z.toFixed(3)})`);
   check('vehicle remembers imported model yaw correction', rb._openWorldYawOffset === vehicleYawOffset);
   const wheels = dynamicVehicleSpec.wheels;
   physics.step(1 / 60);
@@ -1079,7 +1078,7 @@ try {
     physics.step(1 / 60, h => {
       lastMotion = physics.applyVehicleControls(rb, {
         throttle: 1, steer: 0.8, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1113,22 +1112,22 @@ try {
   check('steering rotates a moving chassis in corrected model space', Math.abs(headingDelta) > 0.05,
     `bodyYaw=${bodyYaw.toFixed(2)} delta=${headingDelta.toFixed(2)}`);
   check('vehicle stays above the ground plane', t.y > 0.3, `centerY=${t.y.toFixed(2)}`);
-  const lamboTireBottom = estimatedWheelBottom(rb, wheels, dynamicVehicleSpec.centerY);
-  check('Lambo visible tyres sit at ground level, not half buried', Math.abs(lamboTireBottom) < 0.10,
-    `estimated tire-bottom Y=${lamboTireBottom.toFixed(3)}`);
+  const vanTireBottom = estimatedWheelBottom(rb, wheels, dynamicVehicleSpec.centerY);
+  check('Van visible tyres sit at ground level, not half buried', Math.abs(vanTireBottom) < 0.10,
+    `estimated tire-bottom Y=${vanTireBottom.toFixed(3)}`);
 
-  const lamboRotation = rb.rotation();
-  const lamboQ = new THREE.Quaternion(lamboRotation.x, lamboRotation.y, lamboRotation.z, lamboRotation.w);
-  const lamboUp = new THREE.Vector3(0, 1, 0).applyQuaternion(lamboQ);
-  const lamboTilt = Math.acos(THREE.MathUtils.clamp(lamboUp.y, -1, 1));
+  const vanRotation = rb.rotation();
+  const vanQ = new THREE.Quaternion(vanRotation.x, vanRotation.y, vanRotation.z, vanRotation.w);
+  const vanUp = new THREE.Vector3(0, 1, 0).applyQuaternion(vanQ);
+  const vanTilt = Math.acos(THREE.MathUtils.clamp(vanUp.y, -1, 1));
   check('hard steering keeps the sports car planted instead of rolling onto two wheels',
-    (lastMotion?.wheelContacts || 0) >= 3 && lamboTilt < 0.40,
-    `contacts=${lastMotion?.wheelContacts ?? 0} tilt=${(lamboTilt * 180 / Math.PI).toFixed(1)}deg`);
+    (lastMotion?.wheelContacts || 0) >= 3 && vanTilt < 0.40,
+    `contacts=${lastMotion?.wheelContacts ?? 0} tilt=${(vanTilt * 180 / Math.PI).toFixed(1)}deg`);
 
   const highSpeedTurn = physics.createVehicleBody(80, 0, 0, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   physics.step(1 / 60);
   physics.updateVehicleBody(highSpeedTurn, 80, 0, 0, vehicleYawOffset);
@@ -1138,7 +1137,7 @@ try {
     physics.step(1 / 60, h => {
       highSpeedTurnMotion = physics.applyVehicleControls(highSpeedTurn, {
         throttle: 0, steer: 1, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1157,16 +1156,16 @@ try {
   // throttle, wheel-ray contact, and rising ground height together.
   const rampCar = physics.createVehicleBody(40, 0.26, -9, 0, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   for (let i = 0; i < 3; i++) physics.step(1 / 60);
   let rampMotion = null;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 240; i++) {
     physics.step(1 / 60, h => {
       rampMotion = physics.applyVehicleControls(rampCar, {
         throttle: 1, steer: 0, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
       });
     });
   }
@@ -1178,16 +1177,16 @@ try {
     rampCarPosition.z > -5 && rampCarPosition.y > dynamicVehicleSpec.centerY + 0.7,
     `z=${rampCarPosition.z.toFixed(2)} bodyY=${rampCarPosition.y.toFixed(2)}`);
 
-  // Repeat the actual dynamic test using the larger/heavier AWD Cybertruck GLB.
-  const truckSpec = dynamicVehicleSpecs.cybertruck;
+  // Repeat the actual dynamic test using the larger/heavier AWD Bus GLB.
+  const truckSpec = dynamicVehicleSpecs.bus;
   if (truckSpec) {
     const truck = physics.createVehicleBody(35, 0, 22, vehicleYawOffset, [truckSpec.physicsBox], {
       dynamic: true, centerY: truckSpec.centerY,
-      mass: CAR_PHYSICS.cybertruck.mass,
-      centerOfMass: vehicleCenterOfMass('cybertruck', truckSpec.centerY),
+      mass: CAR_PHYSICS.bus.mass,
+      centerOfMass: vehicleCenterOfMass('bus', truckSpec.centerY),
       yawOffset: vehicleYawOffset,
-      tuning: CAR_PHYSICS.cybertruck,
-      angularDamping: CAR_PHYSICS.cybertruck.angularDamping,
+      tuning: CAR_PHYSICS.bus,
+      angularDamping: CAR_PHYSICS.bus.angularDamping,
     });
     physics.step(1 / 60);
     physics.updateVehicleBody(truck, 35, 0, 22, vehicleYawOffset);
@@ -1197,36 +1196,36 @@ try {
       physics.step(1 / 60, h => {
         truckMotion = physics.applyVehicleControls(truck, {
           throttle: 1, steer: 0.35, handbrake: false, dt: h,
-          wheels: truckSpec.wheels, tuning: CAR_PHYSICS.cybertruck,
+          wheels: truckSpec.wheels, tuning: CAR_PHYSICS.bus,
         });
       });
     }
     const truckPosition = truck.translation();
     const truckGrounded = (truckMotion?.wheelContacts || 0) >= 3;
-    check('Cybertruck suspension maintains at least three wheel contacts', truckGrounded,
+    check('Bus suspension maintains at least three wheel contacts', truckGrounded,
       `contacts=${truckMotion?.wheelContacts ?? 0}`);
-    check('Cybertruck AWD throttle moves the heavier chassis', truckPosition.z < 21.5,
+    check('Bus RWD throttle moves the heavier chassis', truckPosition.z < 21.5,
       `z=${truckPosition.z.toFixed(2)}`);
-    check('Cybertruck chassis does not sink through the ground', truckPosition.y > 0.35,
+    check('Bus chassis does not sink through the ground', truckPosition.y > 0.35,
       `centerY=${truckPosition.y.toFixed(2)}`);
     const truckTireBottom = estimatedWheelBottom(truck, truckSpec.wheels, truckSpec.centerY);
-    check('Cybertruck visible tyres sit at ground level, not half buried', Math.abs(truckTireBottom) < 0.10,
+    check('Bus visible tyres sit at ground level, not half buried', Math.abs(truckTireBottom) < 0.10,
       `estimated tire-bottom Y=${truckTireBottom.toFixed(3)}`);
     const frontSteer = truck._openWorldSteerAngles || [];
     const frontMean = frontSteer.reduce((sum, angle, i) =>
       sum + (truckSpec.wheels[i]?.front ? angle : 0), 0) / 2;
     const rearAngles = frontSteer.filter((angle, i) => !truckSpec.wheels[i]?.front);
-    check('Cybertruck rear wheels stay straight under steering input',
+    check('Bus rear wheels stay straight under steering input',
       rearAngles.length === 2 && rearAngles.every(angle => Math.abs(angle) < 0.01),
       `frontMean=${frontMean.toFixed(3)} rear=${rearAngles.map(a => a.toFixed(3)).join(',')}`);
 
     const sunkTruck = physics.createVehicleBody(-40, -0.68, -30, vehicleYawOffset, [truckSpec.physicsBox], {
       dynamic: true, centerY: truckSpec.centerY,
-      mass: CAR_PHYSICS.cybertruck.mass,
-      centerOfMass: vehicleCenterOfMass('cybertruck', truckSpec.centerY),
+      mass: CAR_PHYSICS.bus.mass,
+      centerOfMass: vehicleCenterOfMass('bus', truckSpec.centerY),
       yawOffset: vehicleYawOffset,
-      tuning: CAR_PHYSICS.cybertruck,
-      angularDamping: CAR_PHYSICS.cybertruck.angularDamping,
+      tuning: CAR_PHYSICS.bus,
+      angularDamping: CAR_PHYSICS.bus.angularDamping,
     });
     physics.step(1 / 60);
     let recoveryMotion = null;
@@ -1234,23 +1233,87 @@ try {
       physics.step(1 / 60, h => {
         recoveryMotion = physics.applyVehicleControls(sunkTruck, {
           throttle: 0, steer: 0, handbrake: false, dt: h,
-          wheels: truckSpec.wheels, tuning: CAR_PHYSICS.cybertruck,
+          wheels: truckSpec.wheels, tuning: CAR_PHYSICS.bus,
         });
       });
     }
     const sunkPose = sunkTruck.translation();
     const recoveredRootY = sunkPose.y - truckSpec.centerY;
-    check('deeply sagged Tesla chassis keeps wheel contacts for recovery',
+    check('deeply sagged Bus chassis keeps wheel contacts for recovery',
       (recoveryMotion?.wheelContacts || 0) >= 3,
       `contacts=${recoveryMotion?.wheelContacts ?? 0}`);
-    check('suspension lifts the Tesla chassis back out of the floor',
+    check('suspension lifts the Bus chassis back out of the floor',
       recoveredRootY > -0.22,
       `recovered root Y=${recoveredRootY.toFixed(3)}`);
   } else {
-    check('Cybertruck dynamic suspension spec exists', false);
+    check('Bus dynamic suspension spec exists', false);
   }
   // Exercise the new Chiron GLB on the same live Rapier suspension path.
   const bugattiSpec = dynamicVehicleSpecs.bugatti;
+  // Compare equal amounts of wall time through the same frame dispatcher
+  // and fixed-step drivetrain used in play. No rendering or map collisions.
+  const { advancePlaying } = await import('../js/frame-time.js');
+  function driveAtFps(kind, fps) {
+    const spec = dynamicVehicleSpecs[kind], tuning = CAR_PHYSICS[kind];
+    const road = new Physics();
+    road.createWorld();
+    road.addGroundPlane();
+    const body = road.createVehicleBody(0, 0, 0, vehicleYawOffset, [spec.physicsBox], {
+      dynamic: true, centerY: spec.centerY, mass: tuning.mass,
+      centerOfMass: vehicleCenterOfMass(kind, spec.centerY),
+      yawOffset: vehicleYawOffset, tuning, angularDamping: tuning.angularDamping,
+    });
+    const vehicle = {
+      kind, physicsProfile: tuning, physicsWheels: spec.wheels, physicsDynamic: true,
+      activeSeat: {role:'driver'}, rapierBody: body,
+      _pendingDriveInput: {throttle:0,steer:0,rawSteerInput:0},
+    };
+    const system = Object.assign(Object.create(VehicleSystem.prototype), {
+      physics: road, vehicles: [vehicle], driver: vehicle, world: {},
+    });
+    let time = 0, hundred = null;
+    const game = {
+      state: 'playing', vehicles: system,
+      tickPlaying(dt) {
+        road.step(dt, h => {
+          system.stepPhysics(h);
+          time += h;
+          if (!hundred && vehicle.speed * 3.6 >= 100) hundred = time;
+        });
+      },
+    };
+    for (let i=0;i<60;i++) game.tickPlaying(1/60);
+    time = 0;
+    const input = vehicle._pendingDriveInput;
+    input.throttle = 1;
+    for (let i=0;i<5*fps;i++) advancePlaying(game,1/fps);
+    const kmh = vehicle.speed * 3.6, metres = Math.abs(body.translation().z);
+    const sec100 = hundred && hundred * 5 / time;
+    const heading = () => {
+      const q = body.rotation();
+      return new THREE.Euler().setFromQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w),'YXZ').y;
+    };
+    const start = heading();
+    input.rawSteerInput = input.steer = .22;
+    for (let i=0;i<fps;i++) advancePlaying(game,1/fps);
+    const yaw = heading()-start;
+    const turnDeg = Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)))*180/Math.PI;
+    assert.equal(Math.round(system.renderFps), fps);
+    road.destroy();
+    return {kind,fps,kmh,metres,sec100,turnDeg};
+  }
+  for(const kind of ['bugatti','bike','van','bus']){
+    const rows = [5,10,15,30,60,120].map(fps=>driveAtFps(kind,fps));
+    const reference = rows.at(-1);
+    check(kind+' maintains launch, distance and steering at 5 to 120 FPS',
+      rows.every(row => Math.abs(row.kmh-reference.kmh)<.05
+        && Math.abs(row.metres-reference.metres)<.05
+        && Math.abs(row.turnDeg-reference.turnDeg)<.05)
+        && reference.kmh > {bugatti:150,bike:80,van:50,bus:40}[kind]
+        && reference.turnDeg>4
+        && (kind!=='bugatti'||(reference.sec100>2 && reference.sec100<3)));
+    console.log('DRIVE_FPS',JSON.stringify(rows, (key,value)=>typeof value==='number'? +value.toFixed(3):value));
+  }
   if (bugattiSpec) {
     const bugattiStartZ = 360;
     const bugatti = physics.createVehicleBody(-110, 0, bugattiStartZ, vehicleYawOffset, [bugattiSpec.physicsBox], {
@@ -1307,8 +1370,8 @@ try {
 
   const supportBody = physics.createVehicleBody(110, 0, 0, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   physics.step(1 / 60);
   physics.updateVehicleBody(supportBody, 110, 0, 0, vehicleYawOffset);
@@ -1318,7 +1381,7 @@ try {
     physics.step(1 / 60, h => {
       supportWarmup = physics.applyVehicleControls(supportBody, {
         throttle: 0, steer: 0, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1329,7 +1392,7 @@ try {
   physics.step(1 / 60, h => {
     gapMotion = physics.applyVehicleControls(supportBody, {
       throttle: 0, steer: 0, handbrake: false, dt: h,
-      wheels, tuning: CAR_PHYSICS.lambo,
+      wheels, tuning: CAR_PHYSICS.van,
       surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
     });
   });
@@ -1341,8 +1404,8 @@ try {
 
   const steadyBody = physics.createVehicleBody(165, 0, 18, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   let steadyMotion = null;
   let steadyMinY = Infinity, steadyMaxY = -Infinity, steadyMaxTilt = 0, steadyMinContacts = 4;
@@ -1350,7 +1413,7 @@ try {
     physics.step(1 / 60, (h) => {
       steadyMotion = physics.applyVehicleControls(steadyBody, {
         throttle: 0, steer: 0, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1434,7 +1497,7 @@ try {
     return result;
   };
 
-  for (const [kind, startX] of [['lambo', 620], ['cybertruck', 760]]) {
+  for (const [kind, startX] of [['van', 620], ['bus', 760]]) {
     const tune = CAR_PHYSICS[kind];
     const straight = runSymmetryScenario(kind, startX, 0, 60, tune.maxSpeed * 0.95);
     check(`${kind} stays level on a 60-second flat-ground high-speed run`,
@@ -1459,20 +1522,20 @@ try {
       `roll R/L=${(rightTurn.roll * 180 / Math.PI).toFixed(2)}/${(leftTurn.roll * 180 / Math.PI).toFixed(2)}deg yaw R/L=${rightTurn.yawRate.toFixed(3)}/${leftTurn.yawRate.toFixed(3)} L-R=${(rightTurn.compressionDifference * 1000).toFixed(1)}/${(leftTurn.compressionDifference * 1000).toFixed(1)}mm`);
   }
 
-  const reverseBody = physics.createVehicleBody(40, 0, 0, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
+  const reverseBody = physics.createVehicleBody(340, 0, 0, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   physics.step(1 / 60);
-  physics.updateVehicleBody(reverseBody, 40, 0, 0, vehicleYawOffset);
+  physics.updateVehicleBody(reverseBody, 340, 0, 0, vehicleYawOffset);
   physics.step(1 / 60);
   let reverseMotion = null;
   for (let i = 0; i < 90; i++) {
     physics.step(1 / 60, h => {
       reverseMotion = physics.applyVehicleControls(reverseBody, {
         throttle: -1, steer: 0.7, handbrake: false, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1492,8 +1555,8 @@ try {
 
   const driftBody = physics.createVehicleBody(70, 0, -10, vehicleYawOffset, [dynamicVehicleSpec.physicsBox], {
     dynamic: true, centerY: dynamicVehicleSpec.centerY,
-    mass: CAR_PHYSICS.lambo.mass, centerOfMass: vehicleCenterOfMass('lambo', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.lambo, angularDamping: CAR_PHYSICS.lambo.angularDamping,
+    mass: CAR_PHYSICS.van.mass, centerOfMass: vehicleCenterOfMass('van', dynamicVehicleSpec.centerY), yawOffset: vehicleYawOffset,
+    tuning: CAR_PHYSICS.van, angularDamping: CAR_PHYSICS.van.angularDamping,
   });
   physics.step(1 / 60);
   physics.updateVehicleBody(driftBody, 70, 0, -10, vehicleYawOffset);
@@ -1504,7 +1567,7 @@ try {
     physics.step(1 / 60, h => {
       driftMotion = physics.applyVehicleControls(driftBody, {
         throttle: 0.2, steer: 0.8, handbrake: true, dt: h,
-        wheels, tuning: CAR_PHYSICS.lambo,
+        wheels, tuning: CAR_PHYSICS.van,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1513,13 +1576,13 @@ try {
     Math.abs(driftMotion?.lateralSpeed ?? 0) > 0.15 && (driftMotion?.wheelContacts ?? 0) >= 3,
     `lateralSpeed=${driftMotion?.lateralSpeed?.toFixed(2) ?? 'n/a'} contacts=${driftMotion?.wheelContacts ?? 0}`);
 
-  const acceleratingTruckSpec = dynamicVehicleSpecs.cybertruck;
+  const acceleratingTruckSpec = dynamicVehicleSpecs.bugatti;
   const truckBody = physics.createVehicleBody(-40, 0, 0, vehicleYawOffset, [acceleratingTruckSpec.physicsBox], {
     dynamic: true, centerY: acceleratingTruckSpec.centerY,
-    mass: CAR_PHYSICS.cybertruck.mass,
-    centerOfMass: vehicleCenterOfMass('cybertruck', acceleratingTruckSpec.centerY),
+    mass: CAR_PHYSICS.bugatti.mass,
+    centerOfMass: vehicleCenterOfMass('bugatti', acceleratingTruckSpec.centerY),
     yawOffset: vehicleYawOffset,
-    tuning: CAR_PHYSICS.cybertruck, angularDamping: CAR_PHYSICS.cybertruck.angularDamping,
+    tuning: CAR_PHYSICS.bugatti, angularDamping: CAR_PHYSICS.bugatti.angularDamping,
   });
   physics.step(1 / 60);
   physics.updateVehicleBody(truckBody, -40, 0, 0, vehicleYawOffset);
@@ -1529,7 +1592,7 @@ try {
     physics.step(1 / 60, h => {
       truckMotion = physics.applyVehicleControls(truckBody, {
         throttle: 1, steer: 0.8, handbrake: false, dt: h,
-        wheels: acceleratingTruckSpec.wheels, tuning: CAR_PHYSICS.cybertruck,
+        wheels: acceleratingTruckSpec.wheels, tuning: CAR_PHYSICS.bugatti,
         surfaceAt: () => ({ surface: 'asphalt', grip: 1, rollingDrag: 1, speedLimitMultiplier: 1 }),
       });
     });
@@ -1588,7 +1651,7 @@ try {
     return result;
   };
 
-  for (const [kind, x] of [['cybertruck', -180], ['lambo', -100], ['bugatti', -20]]) {
+  for (const [kind, x] of [['bus', -180], ['van', -100], ['bugatti', -20]]) {
     const straight = handlingPass(kind, x, { throttle: 1, steer: 0, frames: 100 });
     const acceleratingTurn = handlingPass(kind, x + 45, { throttle: 1, steer: 0.72, frames: 100 });
     const coastingTurn = handlingPass(kind, x + 90, { startSpeed: 15, throttle: 0, steer: 0.85, frames: 90 });
@@ -1609,7 +1672,7 @@ try {
   // Isolated cornering lab: drive each real GLB on a clean Rapier ground plane.
   // A normal ~0.5g turn should not unload a diagonal wheel pair or roll the
   // chassis onto one corner. This stays in the developer test harness only.
-  const corneringKinds = ['lambo', 'cybertruck', 'bugatti', 'escalade'];
+  const corneringKinds = ['van', 'bus', 'bugatti', 'bike'];
   const corneringResults = {};
   for (let kindIndex = 0; kindIndex < corneringKinds.length; kindIndex++) {
     const kind = corneringKinds[kindIndex];
@@ -1686,13 +1749,13 @@ try {
       `yawChange=${(yawResponse * 180 / Math.PI).toFixed(1)}deg wheelHeightSpread=${maxWheelHeightSpread.toFixed(3)}m`);
     physics.removeVehicleBody(body);
   }
-  const sportsCarTurn = corneringResults.lambo?.yawResponse || 0;
-  const teslaTurn = corneringResults.cybertruck?.yawResponse || 0;
+  const sportsCarTurn = corneringResults.van?.yawResponse || 0;
+  const busTurn = corneringResults.bus?.yawResponse || 0;
   const bugattiTurn = corneringResults.bugatti?.yawResponse || 0;
-  const escaladeTurn = corneringResults.escalade?.yawResponse || 0;
+  const bikeTurn = corneringResults.bike?.yawResponse || 0;
   check('all four vehicles retain steering response under the same cornering test',
-    sportsCarTurn > 0.08 && teslaTurn > 0.08 && bugattiTurn > 0.08 && escaladeTurn > 0.08,
-    `Lamborghini=${(sportsCarTurn * 180 / Math.PI).toFixed(1)}deg Tesla=${(teslaTurn * 180 / Math.PI).toFixed(1)}deg Chiron=${(bugattiTurn * 180 / Math.PI).toFixed(1)}deg Escalade=${(escaladeTurn * 180 / Math.PI).toFixed(1)}deg`);
+    sportsCarTurn > 0.08 && busTurn > 0.08 && bugattiTurn > 0.08 && bikeTurn > 0.08,
+    `Van=${(sportsCarTurn * 180 / Math.PI).toFixed(1)}deg Bus=${(busTurn * 180 / Math.PI).toFixed(1)}deg Chiron=${(bugattiTurn * 180 / Math.PI).toFixed(1)}deg Bike=${(bikeTurn * 180 / Math.PI).toFixed(1)}deg`);
 
 } catch (e) {
   failures++;

@@ -1,3 +1,4 @@
+import {nearAction} from './prop-actions.js';
 import { dress, preferences, saveStyle } from './appearance.js';
 // Player: pointer-lock third-person controller with capsule-vs-AABB collision.
 // Physics/collision and the npc_core_001 character adapter are kept separate.
@@ -260,6 +261,10 @@ export class Player {
   }
 
   update(dt, input) {
+    if(this.hitTime>0){
+      this.hitTime=Math.max(0,this.hitTime-dt);
+      if(!this.hitTime)this.actionAnimation=null;
+    }
     let k = this.reloadLocked
       ? { ...input, forward: 0, right: 0, sprint: false, jump: false, crouch: false, climb: false, ads: false, fire: false, melee: false }
       : input;
@@ -318,7 +323,7 @@ export class Player {
     if (this._climbPhase) {
       const importedInteraction = this._traversal?.imported === true;
       this.handleClimb(dt, k);
-      const headY = this.pos.y + 1.55;
+      const headY = this.pos.y + (this._traversal?.action.kind==='bench'?.89:1.55);
       const normal = this._traversal?.normal || this._climbWallNormal || new THREE.Vector3(0, 0, 1);
       const camPos = new THREE.Vector3(
         this.pos.x + normal.x * 2.95,
@@ -371,6 +376,10 @@ export class Player {
     // Jump movement is owned by the character controller, not a camera-only offset.
     // Jumping.fbx supplies the idle-start pose; physics handles takeoff, gravity,
     // collision, apex and landing for every jump.
+    if ((jumpPressed || k.climb) && this.onGround && !this.nearPortal && !this.actionAnimation && this._traversalCooldown<=0) {
+      const action=this.nearestClimbable();
+      if(action && this._startClimb(action))return;
+    }
     if (jumpPressed && this.onGround && !this.climbing) {
       this._jumpFromIdle = Math.hypot(this.vel.x, this.vel.z) < 0.14 && !this.crouched && !this.sprinting;
       this.vel.y = 5.2;
@@ -395,7 +404,7 @@ export class Player {
         const result = this.physics.movePlayer(
           this.vel.x * dt,
           this.vel.y * dt,
-          this.vel.z * dt
+          this.vel.z * dt, this, dt
         );
         // Update position from physics
         this.pos.copy(result.position);
@@ -606,6 +615,28 @@ export class Player {
       this.char.update?.(dt);
       return;
     }
+    if(state.hold){
+      if(this._standRequested){
+        this._standRequested=false;
+        const next={...state.action,down:true};
+        this._traversal=null;
+        this._startClimb(next);
+        this._traversal.lastSafePosition=state.lastSafePosition;
+      }
+      return;
+    }
+    const runtime=this.char.interactionRuntime;
+    if (!state.action.down && ['bench','stairs'].includes(state.action.kind)
+        && runtime.activePlan && runtime.elapsed+dt>=runtime.activePlan.duration-.0001){
+      runtime.activePlan.evaluate(runtime.activePlan.duration);
+      this.pos.copy(this.char.root.position);
+      state.hold=true;
+      if(state.action.kind==='bench' && runtime.weaponSystem){
+        runtime.weaponSystem.gun.visible=false;
+        runtime.weaponSystem.strap.visible=false;
+      }
+      return;
+    }
     // Plan.evaluate() moves the live skeleton root and evaluates the actual IK pins.
     this.char.update?.(dt);
     this.pos.copy(this.char.root.position);
@@ -618,7 +649,13 @@ export class Player {
       state.planted = true;
       this.audio.footstep(.7);
     }
-    if (!this.char.interactionActive) { this.onGround = true; state.completed = true; }
+    if (!this.char.interactionActive && !state.action.down && ['bench','stairs'].includes(state.action.kind)) {
+      state.hold=true;
+      return;
+    }
+    if (!this.char.interactionActive) {
+      if(state.action.kind==='bench'||state.action.kind==='stairs')this.pos.copy(state.lastSafePosition || this.pos);
+      this.onGround = true; state.completed = true; }
   }
 
   _moveTraversalPosition() { return false; }
@@ -680,15 +717,31 @@ export class Player {
     this.char.interactionRuntime?.weaponSystem?.stow();
     this.physics?.setPlayerCollisionEnabled(false);
     this.char.setFirstPerson(false);
-    this.char.playInteraction(null, { crossing }, this.pos)
+    state.action = crossing;
+    if(crossing.kind==='stairs'&&crossing.down){
+      const bottom=this.world.actions.find(a=>a.model===crossing.model&&!a.down);
+      if(bottom)state.lastSafePosition.copy(bottom.start);
+    }
+    const request = crossing.kind==='bench' ? {action: crossing.down?'stand':'sit',slot:crossing.slot}
+      : crossing.kind==='stairs' ? {action:crossing.down?'down':'up',fullFlight:true}
+      : crossing.ladder ? crossing : {crossing};
+    this.char.playInteraction(crossing.model || null, request, this.pos)
       .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })
       .catch(() => { if (this._traversal === state) { state.ready = true; state.failed = true; } });
     return true;
   }
 
+  useProp(){
+    if(this._traversal?.hold){this._standRequested=true;return true}
+    if(this.climbing)return true;
+    if(this.actionAnimation||this.reloadLocked||this.skydive)return false;
+    const seat=this.onGround && nearAction(this,true);
+    return seat && this._startClimb(seat);
+  }
+
   nearestClimbable() {
     if (!this.world) return null;
-    return findCrossing(this.world, this.pos, this.yaw, this.radius);
+    return nearAction(this) || findCrossing(this.world, this.pos, this.yaw, this.radius);
   }
 
   // nearest walkable rooftop within reach of the player (for the "press Y" prompt)

@@ -4836,14 +4836,14 @@
       "x": 0,
       "z": 178,
       "ry": 1.57,
-      "kind": "lambo",
+      "kind": "bike",
       "elevation": 0
     },
     {
       "x": 13,
       "z": 178,
       "ry": 1.57,
-      "kind": "cybertruck",
+      "kind": "van",
       "elevation": 0
     },
     {
@@ -4857,7 +4857,7 @@
       "x": -13,
       "z": 178,
       "ry": 1.57,
-      "kind": "escalade",
+      "kind": "bus",
       "elevation": 0
     }
   ],

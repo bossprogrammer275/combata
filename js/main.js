@@ -1,3 +1,8 @@
+import { advancePlaying } from './frame-time.js';
+import {updateImpacts} from './impacts.js';
+import {busAction,boardCivilian,choose as chooseBusSeat,busHint} from './bus.js';
+import {togglePanel} from './fleet.js';
+import {nearAction} from './prop-actions.js';
 import { SeatPicker } from './seat-picker.js';
 import { Workshop } from './workshop.js';
 import { dress, preferences, saveStyle } from './appearance.js';
@@ -339,10 +344,11 @@ class Game {
     const list = document.getElementById('vehicle-spawn-list');
     if (!list) return;
     const labels = {
-      lambo: { name: 'LAMBORGHINI', className: 'SUPERCAR' },
-      cybertruck: { name: 'TESLA CYBERTRUCK', className: 'ELECTRIC PICKUP' },
+      bike: { name: 'MOTORCYCLE', className: 'MOTORBIKE' },
+      bus: { name: 'CITY BUS', className: 'TRANSIT' },
       bugatti: { name: 'BUGATTI CHIRON PUR SPORT', className: 'HYPERCAR' },
-      escalade: { name: 'CADILLAC ESCALADE ESV', className: 'LUXURY SUV' },
+      heli: { name: 'MH-6 LITTLE BIRD', className:'HELICOPTER' },
+      van: { name: 'IVECO DAILY', className: 'VAN' },
     };
     this.workshop = new Workshop(this);
     list.replaceChildren();
@@ -352,7 +358,7 @@ class Game {
         name: kind.replace(/[-_]+/g, ' ').toUpperCase(),
         className: 'VEHICLE',
       };
-      const powertrain = tune.powertrain?.type === 'ev' ? 'ELECTRIC' : 'COMBUSTION';
+      const powertrain = kind === 'heli' ? 'TURBOSHAFT' : tune.powertrain?.type === 'ev' ? 'ELECTRIC' : 'COMBUSTION';
       const drivetrain = String(tune.drivetrain || 'DRIVE').toUpperCase();
       const speed = Number.isFinite(tune.speedometerMaxKmh)
         ? ' · ' + Math.round(tune.speedometerMaxKmh) + ' KM/H'
@@ -1227,7 +1233,11 @@ class Game {
       }
       switch (e.code) {
         case 'ShiftLeft': case 'ShiftRight': I.sprint = true; break;
-        case 'Space': I.jump = true; e.preventDefault(); break;
+        case 'Space':
+          e.preventDefault();
+          if(this.player?._traversal?.hold)this.player.useProp();
+          else I.jump=true;
+          break;
         case 'KeyR': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.weapons.startReload(this); break;
         case 'KeyH': I.guard = true; break;
         case 'KeyJ':
@@ -1255,6 +1265,7 @@ class Game {
         case 'KeyX': if (this.state === 'playing' && !this.player.skydive && !(this.vehicles && this.vehicles.driver)) this.input.throwGrenade = true; break;
         case 'KeyF':
         case 'KeyZ':
+          if(this.player?._traversal?.hold){this.player.useProp();break}
           if (this.state === 'playing' && !this.vehicles?.driver) {
             if (e.code === 'KeyF' && this.nearLoot) this.lootPickup();
             else I.climb = true;
@@ -1297,6 +1308,8 @@ class Game {
         case 'KeyE':
           if (this.state === 'playing') {
             this.audio.resume();
+            if(this.vehicles.driver?.walk){busAction(this,true);break}
+            if(!this.vehicles?.driver && this.player.useProp())break;
             if (this.vehicles && this.vehicles.driver) {
               if (this.vehicles.exit(this.player)) this.audio.stopEngine();
             } else if (!(this.seatPicker?.car && this.seatPicker.explicit) && this.civilians && this.player.onGround && !this.player.skydive && this.civilians.tryInteract(this.player)) {
@@ -1322,6 +1335,19 @@ class Game {
           break;
         case 'BracketLeft': if (this.state === 'playing') this.cycleClothes(-1); break;
         case 'BracketRight': if (this.state === 'playing') this.cycleClothes(1); break;
+        case 'KeyN':
+          if(this.state==='playing') this.hud.toast(boardCivilian(this)?'PASSENGER CALLED':'NEED A STOPPED BUS AND A NEARBY PEDESTRIAN');
+          break;
+        case 'KeyT':
+          if(this.state==='playing' && busAction(this))this.hud.toast(this.vehicles.driver?'WASD WALK • E SIT • T EXIT':'LEFT BUS');
+          break;
+        case 'KeyI': case 'KeyL': {
+          if(this.state!=='playing')break;
+          const car=this.vehicles.driver || this.vehicles.nearest(this.player.pos.x,this.player.pos.z,3);
+          const panel=e.code==='KeyI'?'hood':'boot';
+          this.hud.toast(togglePanel(car,panel)?panel.toUpperCase()+' TOGGLED':'NO MOVABLE PANEL HERE');
+          break;
+        }
         case 'KeyB': if (this.state === 'playing') this.toggleCap(); break;
         case 'KeyG': this.godMode = !this.godMode; this.hud.toast(this.godMode ? 'GOD MODE ON' : 'GOD MODE OFF'); break;
         case 'Digit1':
@@ -1371,7 +1397,7 @@ class Game {
       }
       switch (e.code) {
         case 'ShiftLeft': case 'ShiftRight': I.sprint = false; break;
-        case 'Space': I.jump = false; break;
+        case 'Space': if(this.vehicles?.driver || this.state!=='playing' || this.drone || this.overview || this.player?.skydive) I.jump = false; break;
         case 'KeyH': I.guard = false; break;
       }
     });
@@ -1398,6 +1424,10 @@ class Game {
       if (this.tools && this.tools.isOpen()) { this.tools.handleWheel(e.deltaY); return; }
       if (this.overview) {
         this.overview.dist = Math.max(15, Math.min(2400, this.overview.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
+        return;
+      }
+      if(this.state==='playing' && this.vehicles.driver?.walk){
+        chooseBusSeat(this.vehicles.driver,e.deltaY);
         return;
       }
       if(this.state==='playing' && this.seatPicker?.car && this.seatPicker.cycle(e.deltaY))return;
@@ -1660,7 +1690,7 @@ class Game {
     this.applyRemoteControllerInput();
     if (this.vehicleSpawnMenuOpen) return;
     if(this.state!=='playing' && this.seatPicker?.car)this.seatPicker.update(this.vehicles,this.player,false);
-    if (this.state === 'playing') this.tickPlaying(dt);
+    if (this.state === 'playing') advancePlaying(this, rawFrameDt);
     else if (this.state === 'menu') this.tickMenu(dt);
     else if (this.state === 'intro') { this.tickIntro(dt); this.renderFrame(dt); return; }
     this.fx.update(dt);
@@ -1681,7 +1711,7 @@ class Game {
     if (this.camera.fov !== 60) { this.camera.fov = 60; this.camera.updateProjectionMatrix(); }
   }
 
-  tickPlaying(dt) {
+  tickPlaying(dt, lastStep = true) {
     const now = performance.now() / 1000;
 
     // overview camera: freeze the sim, orbit the fully-rendered map like the editor
@@ -1753,6 +1783,7 @@ class Game {
     if (this.vehicles) {
       this.vehicles.syncDynamicBodies(dt, this.physics?.getInterpolationAlpha?.() ?? 1);
       this.vehicles.updateTraffic(dt);
+      updateImpacts(this,dt);
       if (this.vehicles._enterState) this.vehicles.updateDoorCamera(dt,this.player);
       else if (this.vehicles.driver) {
         this.vehicles.updateChaseCamera(dt, this.input, this.player);
@@ -1766,7 +1797,7 @@ class Game {
     }
 
     const streamingPosition = this.vehicles?.driver?.pos || this.player?.pos;
-    if (streamingPosition) this.world.updateStreaming(
+    if (lastStep && streamingPosition) this.world.updateStreaming(
       streamingPosition, this._rawFrameDt || dt,
     );
 
@@ -1787,12 +1818,12 @@ class Game {
     const cpEl = document.getElementById('climb-prompt');
     if (cpEl) {
       const nearClimb = !driving && !this.player.skydive && this.player.onGround && !this.player.nearPortal && this.player.nearestClimbable();
-      cpEl.classList.toggle('hidden', !nearClimb || !!this.player.climbing);
-      if (nearClimb) {
-        cpEl.textContent = !nearClimb.stand
-          ? 'PRESS [Z] TO CLIMB OVER'
-          : 'PRESS [Z] TO CLIMB ON TOP';
-      }
+      const held=this.player._traversal?.hold;
+      const seat=!driving && !this.player.climbing && nearAction(this.player,true);
+      cpEl.classList.toggle('hidden', !held && !seat && !nearClimb);
+      cpEl.textContent = held ? (this.player._traversal.action.kind==='bench'?'[E] STAND':'[SPACE] DESCEND STAIRS')
+        :seat?'[E] SIT':nearClimb?.kind==='ladder'?'[SPACE] USE LADDER':nearClimb?.kind==='stairs'?'[SPACE] TAKE STAIRS'
+        :nearClimb?.stand?'[SPACE] CLIMB ON TOP':'[SPACE] CLIMB OVER';
     }
 
     // portal prompt
@@ -1808,12 +1839,17 @@ class Game {
     // vehicle enter/exit prompt
     const vpEl = document.getElementById('vehicle-prompt');
     if (vpEl) {
+      document.getElementById('hud').classList.toggle('in-vehicle', driving);
       this.seatPicker.update(this.vehicles,this.player,!driving && !entering && this.player.onGround &&
         !this.player.skydive && !this.player.climbing && !this.transitMenuOpen && !this.civilians?.currentConversation);
       vpEl.classList.toggle('hidden', entering || !driving);
-      if (driving) vpEl.textContent = passenger
+      const car=this.vehicles.driver;
+      if (car?.walk) vpEl.textContent=busHint(car);
+      else if(car?.kind==='bus'&&passenger)vpEl.textContent='[T] STAND UP · [E] EXIT';
+      else if(car?.kind==='heli'&&!passenger)vpEl.textContent='SHIFT / C LIFT · W / S FLY · A / D TURN · LAND TO EXIT';
+      else if (driving) vpEl.textContent = passenger
         ? 'PASSENGER · PRESS [E] TO EXIT'
-        : 'PRESS [E] TO EXIT · [↑/W] DRIVE · [↓/S] BRAKE+REVERSE · [←→/AD] STEER · [SPACE] HANDBRAKE';
+        : 'W / S DRIVE · A / D STEER · SPACE HANDBRAKE · V VIEW · E EXIT';
 
     }
 
@@ -1915,7 +1951,7 @@ class Game {
       this.civilians.update(dt, context);
     }
     this.tools.update(dt);
-    this.input.jump = false;
+    if (!driving && !this.player.skydive) this.input.jump = false;
     this.input.melee = false;
 
     const spread = (this.weapons.def.spreadHip * (1 - this.weapons.adsT) + this.weapons.def.spreadAds * this.weapons.adsT) * 900 + 8;

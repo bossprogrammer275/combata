@@ -91,7 +91,12 @@ function stepCombustion(state,spec,tune,throttle,speed,dt) {
   const finalDrive=spec.finalDrive||3.5,idle=spec.idleRpm||850,redline=spec.redline||8500;
   const index=clamp((state.gear||1)-1,0,gears.length-1),ratio=gears[index];
   const wheelRpm=Math.abs(speed)/radius*60/(Math.PI*2),coupled=wheelRpm*ratio*finalDrive;
-  state.rpm+=(Math.max(idle,coupled)-state.rpm)*(1-Math.exp(-14*dt));
+  // Allow clutch slip in first gear. A rigid coupling at rest traps the
+  // engine below its torque band and prevents a turbo from building boost.
+  const launch = index === 0 && speed >= -.8
+    ? idle + ((spec.launchRpm ?? idle) - idle) * Math.max(0, throttle)
+    : idle;
+  state.rpm+=(Math.max(launch,coupled)-state.rpm)*(1-Math.exp(-14*dt));
   state.shiftTimer=Math.max(0,state.shiftTimer-dt);
   if(state.shiftTimer<=0)state.shiftDirection=null;
   const upshiftRpm=Number.isFinite(spec.upshiftRpmLowLoad)
@@ -143,7 +148,7 @@ function stepCombustion(state,spec,tune,throttle,speed,dt) {
   }
   if(turbo)torque*=0.4+0.6*state.boost;
   const force=torque*activeRatio*finalDrive*(spec.drivetrainEfficiency||.88)/radius;
-  const rawAccel=force/Math.max(600,tune.mass||1500);
+  const rawAccel=force/Math.max(1,tune.mass||1500);
   const fade=clamp(1-Math.max(0,speed)/Math.max(1,tune.maxSpeed||50)*.08,.88,1);
   const shiftCut=state.shiftTimer>0
     ? (state.shiftDirection==='down'

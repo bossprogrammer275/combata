@@ -124,8 +124,13 @@ try {
           throw Error('Seat overlap ' + seat.id);
         positions.push(hip);
         if (seat.role === 'driver') {
-          for (const turn of [0, -1, 1]) {
-            tick(55, { right: turn });
+          const inputs = [0,-1,1].map(right=>({right}));
+          if (car.flight) {
+            for (const right of [-1,1]) for (const sprint of [true,false])
+              inputs.push({right,forward:1,sprint,crouch:!sprint});
+          }
+          for (const input of inputs) {
+            tick(55, input);
             for (const sign of [-1, 1]) {
               const palm = rig.palm(sign === 1 ? 'Left' : 'Right');
               worst = Math.max(worst, palm.distanceTo(gripPoint(car, sign)));
@@ -139,6 +144,7 @@ try {
             if (away < 0.42) throw Error('Passenger hand near wheel ' + seat.id);
           }
         }
+        if (car.flight && seat.role === 'driver') tick(270, {crouch:true});
         if (!v.exit(p)) throw Error('Cannot exit ' + seat.id);
         tick(150);
         if (v.driver || c.root.parent !== scene || c.model.scale.x < 0) throw Error('Failed exit ' + seat.id);

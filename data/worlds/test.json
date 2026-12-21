@@ -324,6 +324,8 @@
     {
       "url": "./data/models/assets/others/concrete_road_barrier_photoscanned/scene.gltf",
       "name": "Concrete Road Barrier",
+      "mass": 1450,
+      "climbable": true,
       "x": 72,
       "z": 45,
       "elevation": 0,
@@ -350,6 +352,7 @@
     {
       "url": "./data/models/assets/others/low_poly_plastic_crates.glb",
       "name": "Plastic Crates",
+      "mass": 32,
       "x": 96,
       "z": 68,
       "elevation": 0,
@@ -456,6 +459,7 @@
         "h": 1.55,
         "d": 1,
         "climbable": true,
+        "mass": 115,
         "type": "crate"
       },
       {
@@ -469,14 +473,14 @@
         "type": "ledge"
       },
       {
-        "name": "Drainpipe ledge",
+        "name": "Ladder platform",
         "x": 52,
         "z": 56,
-        "w": 1,
+        "w": 2.4,
         "h": 3.2,
-        "d": 0.45,
+        "d": 2,
         "climbable": true,
-        "type": "pipe"
+        "type": "ladder"
       }
     ],
     "waterTower": {

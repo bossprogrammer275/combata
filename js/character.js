@@ -210,17 +210,26 @@ export class Character {
     const blend = 1 - Math.exp(-Math.max(0, Math.min(dt, 0.1)) * 24);
     const poseBlend = desired === 'jump_idle' ? 1 : blend;
     const speed = Number(state.speed) || 0;
+    // Turn the gait towards actual travel while keeping aim on the target.
+    // Reverse the cycle for backpedalling instead of twisting the hips 180°.
+    const walking = /^(walk|crouch_walk|run|sprint|rifle_run)/.test(desired);
+    let stepAngle = walking && Math.hypot(state.moveX,state.moveZ)>.0001
+      ? Math.atan2(-state.moveX,-state.moveZ) - state.yaw : 0;
+    stepAngle = Math.atan2(Math.sin(stepAngle),Math.cos(stepAngle));
+    const reverse = Math.abs(stepAngle)>1.75;
+    if(reverse)stepAngle -= Math.sign(stepAngle)*Math.PI;
+    this._legYaw = walking ? THREE.MathUtils.damp(this._legYaw||0, THREE.MathUtils.clamp(stepAngle,-1.1,1.1),14,dt) : 0;
     for (const [name, action] of Object.entries(this._actions)) {
       const target = name === desired ? 1 : 0;
       const current = action.getEffectiveWeight();
       action.setEffectiveWeight(current + (target - current) * poseBlend);
-      if (target > 0) action.setEffectiveTimeScale(
+      if (target > 0) action.setEffectiveTimeScale((reverse ? -1 : 1) * (
         name === 'obstacle_climb' ? 1
           : name === 'ladder_climb_up' ? THREE.MathUtils.clamp(Number(state.traversalAnimationTimeScale) || 1, 0.6, 1.4)
             : name === 'sprint' ? THREE.MathUtils.clamp(speed * 2.1, 0.92, 1.32)
               : name === 'run' || name === 'rifle_run' ? THREE.MathUtils.clamp(speed * 2.0, 0.82, 1.28)
                 : name === 'walk' || name === 'walk_aim' || name === 'crouch_walk' || name === 'crouch_walk_aim' ? THREE.MathUtils.clamp(speed * 2.2, 0.68, 1.2) : 1
-      );
+      ));
     }
 
     // Crouch height is authored in the Mixamo crouch/crouch-walk clips.
@@ -315,7 +324,17 @@ export class Character {
     // the next animation sample (especially on held poses and recoil).
     const runtime = this.interactionRuntime;
     if (this._armPose) for (const [bone, q] of this._armPose) bone.quaternion.copy(q);
+    if(this._stride)for(const [bone,q] of this._stride)bone.quaternion.copy(q);
     this._mixer.update(dt);
+    if(this._hips && Math.abs(this._legYaw)>.001) {
+      const hips=this._hips, spine=hips.children.find(b=>/Spine$/.test(b.name));
+      if(spine) {
+        this._stride=[[hips,hips.quaternion.clone()],[spine,spine.quaternion.clone()]];
+        const upper=hips.quaternion.clone().multiply(spine.quaternion);
+        hips.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),this._legYaw));
+        spine.quaternion.copy(hips.quaternion).invert().multiply(upper);
+      }
+    }else this._stride=null;
     if (runtime?.weaponSystem) {
       if (!this._armPose) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand']
         .map(name => [runtime.rig.bone(name), new THREE.Quaternion()]);
@@ -325,9 +344,11 @@ export class Character {
   }
 
   sampleSeat(clip, progress, seated, blend, elapsed=0) {
+    if(this._stride)for(const [bone,q] of this._stride)bone.quaternion.copy(q);
+    this._stride=null;
     if (this._armPose) for (const [bone,q] of this._armPose) bone.quaternion.copy(q);
-    if (!this._armPose || this._armPose.length<12) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand',
-      'LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot']
+    if (!this._armPose || this._armPose.length<13) this._armPose = ['RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand',
+      'LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','Spine']
       .map(name=>[this.interactionRuntime.rig.bone(name),new THREE.Quaternion()]);
     for (const [key,action] of Object.entries(this._actions)) {
       const weight = key===clip ? 1-blend : key===seated ? blend : 0;

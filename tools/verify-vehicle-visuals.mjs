@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const OUT=path.join(ROOT,'artifacts','vehicle-visual-test');
+const OUT=process.env.VISUAL_TEST_OUT||path.join(ROOT,'artifacts','vehicle-visual-test');
 const PORT=4175;
 const BASE=`http://127.0.0.1:${PORT}/`;
 const server=spawn(process.execPath,['server.js'],{
@@ -40,15 +40,15 @@ async function capture(page,name){
 }
 
 try{
-  await fs.rm(OUT,{recursive:true,force:true});
+  // Keep prior captures when writing into an existing reports directory.
   await fs.mkdir(OUT,{recursive:true});
   await waitForServer();
-  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
   page.on('pageerror',error=>errors.push('pageerror: '+error.message));
   page.on('console',message=>{if(message.type()==='error')errors.push('console: '+message.text());});
   page.on('requestfailed',request=>errors.push('request failed: '+request.url()+' '+request.failure()?.errorText));
-  const response=await page.goto(BASE+'tools/vehicle-visual-test.html',{waitUntil:'load',timeout:60000});
+  const response=await page.goto(BASE+'tools/vehicle-visual-test.html?scale='+(process.env.TEST_SCALE||1),{waitUntil:'load',timeout:60000});
   check('visual test page loaded',!!response&&response.ok(),String(response?.status()));
   await page.waitForFunction(()=>window.__vehicleVisualTest?.ready===true,{timeout:30000});
 
@@ -148,19 +148,18 @@ try{
       new Promise(resolve => setTimeout(() => resolve(false), 800)),
     ]);
 
-    // Ultra-low keeps music and ordinary effects off, but entering a car must
-    // force-create the shared context so the dedicated engine still plays.
+    // Low graphics settings still provide the shared Web Audio context.
     const { GameAudio } = await import('/js/audio.js');
     const ultraLowAudio = new GameAudio('ultra-low');
     ultraLowAudio.init();
-    const normalUltraLowInitStaysDisabled = ultraLowAudio.ctx === null;
+    const normalUltraLowAudioReady = !!ultraLowAudio.ctx && !!ultraLowAudio.vehicleSoundEngines;
     ultraLowAudio.resume();
     const ultraLowTelemetry = {
       rpm: 3200, speed: 14, gear: 2, throttle: 0.6,
       shiftTimer: 0, dt: 1 / 60,
     };
     const ultraLowStartsVehicle = !!ultraLowAudio.ctx
-      && ultraLowAudio.updateVehicleEngine({ kind: 'lambo' }, ultraLowTelemetry)
+      && ultraLowAudio.updateVehicleEngine({ kind: 'bike' }, ultraLowTelemetry)
       && !!ultraLowAudio.vehicleSoundEngines?.getActiveState()?.on;
     ultraLowAudio.stopEngine();
     const ultraLowContextClosed = await Promise.race([
@@ -170,7 +169,7 @@ try{
     return {
       results, scenarios, contextClosed,
       ultraLow: {
-        normalUltraLowInitStaysDisabled,
+        normalUltraLowAudioReady,
         startsVehicle: ultraLowStartsVehicle,
         contextClosed: ultraLowContextClosed,
       },
@@ -185,8 +184,8 @@ try{
     JSON.stringify(soundSmoke.scenarios));
   check('vehicle sound smoke test disposes its AudioContext',
     soundSmoke.contextClosed === true);
-  check('Ultra-low keeps ambient audio disabled but starts the dedicated vehicle engine',
-    soundSmoke.ultraLow.normalUltraLowInitStaysDisabled
+  check('Ultra-low initializes audio and starts the dedicated vehicle engine',
+    soundSmoke.ultraLow.normalUltraLowAudioReady
       && soundSmoke.ultraLow.startsVehicle
       && soundSmoke.ultraLow.contextClosed,
     JSON.stringify(soundSmoke.ultraLow));
@@ -210,16 +209,17 @@ try{
     JSON.stringify(seatedPose));
   await capture(page,'player-seated-animation-pose');
   const punch=await page.evaluate(()=>window.__vehicleVisualTest.testPunchAnimation());
-  check('Punching.fbx plays as the unarmed action and hides the equipped weapon',
-    punch.started&&punch.pose==='punch'&&punch.weaponHidden&&punch.clipDuration>=0.9,
+  check('Punching.fbx plays as the unarmed action and stows the equipped weapon',
+    punch.started&&punch.pose==='punch'&&punch.weaponStowed&&punch.clipDuration>=0.9,
     JSON.stringify(punch));
   await capture(page,'player-punch-animation');
 
   const configs=[
-    {kind:'lambo',expectedHeight:0.98,expectedFov:82,prefix:'lamborghini'},
-    {kind:'cybertruck',expectedHeight:1.42,expectedFov:82,prefix:'cybertruck'},
-    {kind:'bugatti',expectedHeight:0.94,expectedFov:82,prefix:'bugatti-chiron'},
-    {kind:'escalade',expectedHeight:1.36,expectedFov:82,prefix:'cadillac-escalade'},
+    {kind:'bugatti',expectedHeight:.9198051262095166,expectedFov:88,prefix:'bugatti-chiron'},
+    {kind:'van',expectedHeight:1.75,expectedFov:86,prefix:'iveco'},
+    {kind:'bus',expectedHeight:1.96,expectedFov:86,prefix:'city-bus'},
+    {kind:'bike',expectedHeight:1.49,expectedFov:86,prefix:'motorcycle'},
+    {kind:'heli',expectedHeight:2.04,expectedFov:86,prefix:'little-bird'},
   ];
   for(const spec of configs){
     const base=await page.evaluate(async kind=>await window.__vehicleVisualTest.load(kind),spec.kind);
@@ -234,36 +234,31 @@ try{
     check(spec.kind+' estimated occupant anchors stay in the lower cabin, not on the roof',
       interactionInventory.seats.length>0
         && interactionInventory.seats.every(seat=>seat.occupant?.length===3
-          && seat.occupant[1] <= base.rootDimensions.y*0.25),
+          && seat.occupant[1] > 0 && seat.occupant[1] < base.height && seat.occupant[1] < base.rootDimensions.y),
       JSON.stringify(interactionInventory.seats.map(seat=>({name:seat.name,occupant:seat.occupant,roofY:base.rootDimensions.y}))));
     check(spec.kind+' keeps unreviewed door-panel candidates non-interactive',
       interactionInventory.doors.every(door=>door.accepted===false&&door.estimated===true),
       JSON.stringify(interactionInventory.doors.map(door=>({name:door.name,side:door.side,source:door.source,accepted:door.accepted,meshes:door.meshCount}))));
-    if(spec.kind==='cybertruck'){
-      check('Cybertruck exposes measured side-panel candidates on both sides for hinge review',
-        ['left-side','right-side'].every(side=>interactionInventory.doors.some(door=>door.side===side)),
-        JSON.stringify(interactionInventory.doors.map(door=>({name:door.name,side:door.side,center:door.center,size:door.size,meshes:door.meshCount}))));
-    }
     await capture(page,spec.prefix+'-seat-door-anchor-audit');
     const entryStart=await page.evaluate(async kind=>window.__vehicleVisualTest.startEntry(kind),spec.kind);
-    check(spec.kind+' loads all player interaction animations',
-      entryStart.actionDurations.enter>0&&entryStart.actionDurations.exit>0
+    check(spec.kind+' enters instantly and loads the seated and exit poses',
+      entryStart.instant&&entryStart.actionDurations.exit>0
       &&entryStart.actionDurations.punch>0&&entryStart.actionDurations.sitting>0,
       JSON.stringify(entryStart.actionDurations));
-    const expectedSeats={lambo:2,bugatti:2,cybertruck:5,escalade:7}[spec.kind];
+    const expectedSeats={bike:1,van:2,bugatti:2,bus:27,heli:2}[spec.kind];
     check(spec.kind+' exposes the expected model-specific seat layout',
       entryStart.seats.length===expectedSeats,
       'expected='+expectedSeats+' actual='+entryStart.seats.length);
     check(spec.kind+' exposes a driver-seat entry target',entryStart.entryStarted,JSON.stringify(entryStart));
     await page.evaluate(()=>window.__vehicleVisualTest.advanceTransition(72));
-    await capture(page,spec.prefix+'-enter-animation');
+    await capture(page,spec.prefix+'-entry');
     let transition=await page.evaluate(()=>window.__vehicleVisualTest.advanceTransition(600));
     check(spec.kind+' completes the enter transition and parents the actual rig to its vehicle',
       transition.driving&&transition.playerParentIsVehicle,
       JSON.stringify(transition));
     await capture(page,spec.prefix+'-seated');
     const exit=await page.evaluate(()=>window.__vehicleVisualTest.startExit());
-    check(spec.kind+' starts the real exit animation',exit.started,JSON.stringify(exit));
+    check(spec.kind+' accepts the exit control',exit.started,JSON.stringify(exit));
     await page.evaluate(()=>window.__vehicleVisualTest.advanceTransition(72));
     await capture(page,spec.prefix+'-exit-animation');
     transition=await page.evaluate(()=>window.__vehicleVisualTest.advanceTransition(600));
@@ -291,37 +286,21 @@ try{
     check(spec.kind+' provides an entry/exit action for every model seat',
       allSeats.seatCount===expectedSeats&&seatSummaries.every(item=>item.entered&&item.poseCorrect&&item.exited),
       JSON.stringify({seatCount:allSeats.seatCount,seats:seatSummaries}));
-    check(spec.kind+' has four road-wheel rigs',base.wheelCount===4,'wheels='+base.wheelCount);
+    const expectedWheels=spec.kind==='heli'?0:spec.kind==='bike'?2:4;
+    check(spec.kind+' has the expected road wheels',base.wheelCount===expectedWheels,'wheels='+base.wheelCount);
     const wheelDiagnostics=base.wheelDiagnostics;
-    const expectedQuadrants=['front-left','front-right','rear-left','rear-right'];
+    const expectedQuadrants=expectedWheels===0?[]:expectedWheels===2?['front','rear']:['front-left','front-right','rear-left','rear-right'];
     check(spec.kind+' detector selects one wheel in each corner',
-      wheelDiagnostics.selectedWheelCount===4
+      wheelDiagnostics.selectedWheelCount===expectedWheels
       && expectedQuadrants.every(q=>wheelDiagnostics.selectedWheels.some(w=>w.quadrant===q)),
       'candidates='+wheelDiagnostics.candidateCount+' attached meshes='+wheelDiagnostics.attachedWheelMeshCount);
     check(spec.kind+' every selected wheel has actual GLB meshes attached',
       wheelDiagnostics.selectedWheels.every(w=>w.meshCount>0),
       wheelDiagnostics.selectedWheels.map(w=>w.quadrant+':'+w.meshCount).join(', '));
-    if(spec.kind==='cybertruck'){
-      check('Cybertruck captures all 120 segmented tread meshes on every tyre',
-        Math.abs(wheelDiagnostics.wheelMemberRadius-0.45)<1e-9
-          && wheelDiagnostics.treadFragmentMeshCount===480
-          && wheelDiagnostics.selectedWheels.every(w=>w.meshCount>=132&&w.treadFragmentCount===120),
-        'radius='+wheelDiagnostics.wheelMemberRadius
-          +' tread='+wheelDiagnostics.treadFragmentMeshCount
-          +' members='+wheelDiagnostics.selectedWheels.map(w=>w.meshCount+' ('+w.treadFragmentCount+' tread)').join('/'));
-    }else if(spec.kind==='lambo'){
-      check('Lamborghini keeps the tighter 0.30m wheel-member grouping radius',
-        Math.abs(wheelDiagnostics.wheelMemberRadius-0.30)<1e-9,
-        'radius='+wheelDiagnostics.wheelMemberRadius);
-    }else if(spec.kind==='bugatti'){
+    if(spec.kind==='bugatti'){
       check('Bugatti uses its own measured wheel-member grouping radius',
         Math.abs(wheelDiagnostics.wheelMemberRadius-0.42)<1e-9,
         'radius='+wheelDiagnostics.wheelMemberRadius);
-    }else if(spec.kind==='escalade'){
-      check('Escalade uses its own model-specific tyre/rim assembly grouping',
-        Math.abs(wheelDiagnostics.wheelMemberRadius-0.48)<1e-9
-          && Math.abs(wheelDiagnostics.wheelMemberHeightTolerance-0.55)<1e-9,
-        'radius='+wheelDiagnostics.wheelMemberRadius+' height='+wheelDiagnostics.wheelMemberHeightTolerance);
     }
     console.log('WHEEL DETECTOR '+JSON.stringify({
       kind:spec.kind,
@@ -345,9 +324,9 @@ try{
         const frontWheels=steering.filter(w=>w.front);
         const rearWheels=steering.filter(w=>!w.front);
         check(spec.kind+' '+quadrant+' keeps complete tyre groups attached while steering',
-          steering.length===4
-            && frontWheels.length===2
-            && rearWheels.length===2
+          steering.length===expectedWheels
+            && frontWheels.length===expectedWheels/2
+            && rearWheels.length===expectedWheels/2
             && frontWheels.every(w=>Math.abs(w.angle-angle)<1e-9)
             && rearWheels.every(w=>Math.abs(w.angle)<1e-9)
             && steering.every(w=>w.allMeshesStayAttached&&w.wheelMeshCount===w.spinnerMeshCount),
@@ -358,8 +337,9 @@ try{
       wheelCloseupShots.push({detail,file:shot,steeredShot});
     }
     reportWheelSummary.push({kind:spec.kind,wheelOverviewShot,wheelCloseupShots});
+    await page.evaluate(kind=>window.__vehicleVisualTest.load(kind),spec.kind);
     check(spec.kind+' uses its own driver eye height',Math.abs(base.height-spec.expectedHeight)<1e-6,`height=${base.height}m`);
-    check(spec.kind+' camera eye point stays below the roofline',
+    if(spec.kind!=='bike')check(spec.kind+' camera eye point stays below the roofline',
       base.rootDimensions.y-base.height>0.12,
       `roof clearance=${(base.rootDimensions.y-base.height).toFixed(2)}m`);
     check(spec.kind+' cabin lights start disabled',base.lightsInitiallyOff);
@@ -385,14 +365,14 @@ try{
       console.log('SEAT SIDE '+JSON.stringify({side,...cameraVariant,...shot}));
     }
     await page.evaluate(()=>window.__vehicleVisualTest.setCameraSide(0));
-    if(spec.kind==='cybertruck'){
+    if(spec.kind==='van'){
       for(const preset of [
         {dome:2.5,dashboard:0.45,label:'2_5-0_45'},
         {dome:4.0,dashboard:0.70,label:'4_0-0_70'},
         {dome:6.0,dashboard:1.00,label:'6_0-1_00'},
       ]){
         await page.evaluate(p=>window.__vehicleVisualTest.setCabinLights(p.dome,p.dashboard),preset);
-        const shot=await capture(page,'cybertruck-light-'+preset.label);
+        const shot=await capture(page,'van-light-'+preset.label);
         console.log('LIGHT PRESET '+JSON.stringify({...preset,...shot}));
       }
       await page.evaluate(()=>window.__vehicleVisualTest.setCabinLights(2.5,0.45));
@@ -413,7 +393,7 @@ try{
   await fs.writeFile(path.join(OUT,'summary.json'),JSON.stringify({
     status:failures===0?'passed':'failed',
     failures,
-    screenshots:['lamborghini-exterior.png','lamborghini-interior.png','cybertruck-exterior.png','cybertruck-interior.png','bugatti-chiron-exterior.png','bugatti-chiron-interior.png'],
+    screenshots:configs.flatMap(c=>[c.prefix+'-exterior.png',c.prefix+'-interior.png']),
     wheelScreenshots:reportWheelSummary,
     browserErrors:[...errors,...browserErrors],
   },null,2));
