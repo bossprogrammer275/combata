@@ -291,10 +291,10 @@ export function sampleCabin(v, player, state, progress, audio) {
     const wheel = v.steeringWheel;
     const steering = wheel?.maxAngleRad ? wheel.angle / wheel.maxAngleRad : 0;
     const turn = Math.abs(steering);
-    const lean = v.kind === 'bugatti' ? .04 + .26 * turn : v.kind === 'van' ? .16 + .21 * turn : .16;
+    const lean = v.kind === 'bugatti' ? -.16 + .31 * turn * turn : v.kind === 'van' ? -.12 : -.20;
     rig.bone('Spine').rotateX(bike ? .43 : v.flight ? .41 : lean);
     if (v.kind === 'bugatti' || v.kind === 'van')
-      rig.bone('Spine').rotateY(-.24 * steering);
+      rig.bone('Spine').rotateY((v.kind === 'van' ? -.32 : -.16) * steering);
     rig.bone('Spine').updateMatrixWorld(true);
   }
   const facing=reverse?-1:1;
@@ -333,7 +333,7 @@ export function sampleCabin(v, player, state, progress, audio) {
       const flat = v.root.getWorldQuaternion(new T.Quaternion()).multiply(rotation).multiply(c.flatShoes[foot]);
       rig.setWorldQuaternion(foot, flat, blend);
       if (v.activeSeat.role === 'driver') {
-        const pole = hip.clone().add(vec(sign * 0.34, 0.02, 0.08));
+        const pole = hip.clone().add(vec(sign * 0.7, 0.08, 0.06));
         v.root.localToWorld(pole);
         if (fitGrip(v, rig, sign, pole, blend)) continue;
         const contact = gripPoint(v, sign);

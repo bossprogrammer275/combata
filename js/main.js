@@ -1820,9 +1820,13 @@ class Game {
       const nearClimb = !driving && !this.player.skydive && this.player.onGround && !this.player.nearPortal && this.player.nearestClimbable();
       const held=this.player._traversal?.hold;
       const seat=!driving && !this.player.climbing && nearAction(this.player,true);
-      cpEl.classList.toggle('hidden', !held && !seat && !nearClimb);
-      cpEl.textContent = held ? (this.player._traversal.action.kind==='bench'?'[E] STAND':'[SPACE] DESCEND STAIRS')
-        :seat?'[E] SIT':nearClimb?.kind==='ladder'?'[SPACE] USE LADDER':nearClimb?.kind==='stairs'?'[SPACE] TAKE STAIRS'
+      const route = this.player._traversal?.action;
+      const manual = route?.kind === 'stairs' || route?.kind === 'ladder';
+      cpEl.classList.toggle('hidden', !held && !seat && !nearClimb && !manual);
+      cpEl.textContent = manual ? '[W / ↑] UP   [S / ↓] DOWN   RELEASE TO STOP'
+        :held ? '[E] STAND' :seat ? '[E] SIT'
+        :nearClimb?.kind === 'ladder' || nearClimb?.kind === 'stairs'
+          ? (nearClimb.down ? '[S / ↓] DESCEND ' : '[W / ↑] CLIMB ') + nearClimb.kind.toUpperCase()
         :nearClimb?.stand?'[SPACE] CLIMB ON TOP':'[SPACE] CLIMB OVER';
     }
 

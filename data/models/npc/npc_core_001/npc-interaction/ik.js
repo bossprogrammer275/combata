@@ -21,7 +21,7 @@ function rotateWorld(bone, dq) {
  * Move `end` (hand/foot bone) onto `target` (world Vector3) by bending upper+lower.
  * @returns {{error:number, reached:boolean}} distance (m) left between the bone and the target
  */
-export function solveTwoBone(upper, lower, end, target, { pole = null, weight = 1, fallbackBend = null } = {}) {
+export function solveTwoBone(upper, lower, end, target, { pole = null, gripDirection = null, elbowBias = .4, weight = 1, fallbackBend = null } = {}) {
   const q0u = upper.quaternion.clone(), q0l = lower.quaternion.clone();
   upper.updateWorldMatrix(true, true);
   const A = upper.getWorldPosition(new THREE.Vector3()), B = lower.getWorldPosition(new THREE.Vector3()), C = end.getWorldPosition(new THREE.Vector3());
@@ -34,6 +34,16 @@ export function solveTwoBone(upper, lower, end, target, { pole = null, weight = 
   let ref = pole ? pole.clone().sub(A) : B.clone().sub(A);
   ref.sub(ac.clone().multiplyScalar(ref.dot(ac)));
   if (ref.lengthSq() < 1e-8 && fallbackBend) ref.copy(fallbackBend);
+  // A fixed grip constrains elbow swivel. The elbow lies on a circle
+  // around shoulder -> wrist. Project the backwards palm direction onto
+  // that circle, retaining a preferred elbow side near straight reaches.
+  if (gripDirection) {
+    ref.copy(pole ? pole.clone().sub(A) : B.clone().sub(A));
+    ref.addScaledVector(dir, -ref.dot(dir)).normalize();
+    const desired = gripDirection.clone().negate();
+    desired.addScaledVector(dir, -desired.dot(dir));
+    ref.multiplyScalar(elbowBias).add(desired);
+  }
   ref.sub(dir.clone().multiplyScalar(ref.dot(dir)));
   if (ref.lengthSq() < 1e-10) ref.set(0, 0, 1).sub(dir.clone().multiplyScalar(dir.z));
   ref.normalize();

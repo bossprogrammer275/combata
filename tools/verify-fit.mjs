@@ -165,6 +165,32 @@ try {
     }, kind);
     console.log(result);
     await shot(kind + '-wheel');
+    await page.evaluate(() => {
+      // Look off centre and accelerate with a pitched/rolled chassis. The
+      // eye, view direction and FOV must remain fixed relative to the seat.
+      const initial = car.root.quaternion.clone(), speed = car.speed;
+      const localPose = () => ({
+        eye: car.root.worldToLocal(cam.position.clone()),
+        view: car.root.quaternion.clone().invert().multiply(cam.quaternion),
+        fov: cam.fov,
+      });
+      car.speed = 0;
+      v.updateChaseCamera(1/60,{mouseDX:82, mouseDY:37},p);
+      const parked = localPose();
+      for (const velocity of [12, 40, 70, -15, 0]) {
+        car.speed = velocity;
+        car.root.quaternion.copy(initial);
+        car.root.rotateX(.06);
+        car.root.rotateZ(-.08);
+        for (let frame=0; frame<90; frame++) v.updateChaseCamera(1/60,{},p);
+        const moving = localPose();
+        if (moving.eye.distanceTo(parked.eye)>1e-5 || moving.view.angleTo(parked.view)>1e-5 ||
+            moving.fov!==parked.fov) throw Error('Speed changed cabin view in '+car.kind);
+      }
+      car.root.quaternion.copy(initial);
+      car.speed = speed;
+      v.updateChaseCamera(1/60,{mouseDX:-82, mouseDY:-37},p);
+    });
     assert.ok(result.worstPalmErrorMm < 6, kind);
     assert.ok(result.minSole >= -0.002 && result.maxSole < 0.002, kind + " shoe clearance");
     await page.evaluate(() => {

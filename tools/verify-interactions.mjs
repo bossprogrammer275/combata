@@ -28,21 +28,81 @@ export async function checkInteractions(page, evaluate, capture) {
     const start = await page.evaluate((kind) => {
       const a = g.world.actions.find((a) => a.kind === kind && !a.down);
       p.pos.copy(a.start);
+      if (kind !== 'bench') p.pos.addScaledVector(a.direction, -.95);
       p.yaw = p.bodyYaw = Math.PI;
       p.vel.set(0, 0, 0);
       g.physics.setPlayerPosition(...p.pos.toArray());
       step(3);
-      return p.pos.toArray();
+      return a.start.toArray();
     }, kind);
     for (const down of [false, true]) {
-      await page.keyboard.press(kind === 'bench' ? 'e' : 'Space');
+      if (kind !== 'bench') {
+        const key = down ? 'ArrowDown' : 'w';
+        await page.keyboard.down(key);
+        await evaluate(() => {
+          for (let i=0; !p.climbing && i<45; ++i) step(1);
+        });
+        assert.equal(await evaluate(() => p._traversal?.action.kind),kind);
+        await page.waitForFunction(() => p._traversal?.ready);
+        assert.equal(await evaluate(() => p._traversal.failed),false);
+        const paused = await evaluate(() => {
+          const entry = p.pos.clone();
+          step(1);
+          if (entry.distanceTo(p.pos) > .08) throw Error('Snapped onto route');
+          step(73);
+          return [c.interactionRuntime.elapsed,...p.pos.toArray(),...w.rig.pos('Hips').toArray()];
+        });
+        await page.keyboard.up(key);
+        assert.deepEqual(await evaluate(() => {
+          step(30);
+          return [c.interactionRuntime.elapsed,...p.pos.toArray(),...w.rig.pos('Hips').toArray()];
+        }),paused);
+        await capture(kind+(down ? '-down' : ''));
+        if (!down) {
+          await page.keyboard.down('s');
+          await evaluate(() => step(43));
+          await page.keyboard.up('s');
+          assert.ok(await evaluate(() => c.interactionRuntime.elapsed) < paused[0]);
+        }
+        const resume = down ? 's' : 'ArrowUp';
+        await page.keyboard.down(resume);
+        if (kind === 'stairs') {
+          const turn = await evaluate(() => {
+            const runtime = c.interactionRuntime;
+            step(Math.round(Math.abs(runtime.elapsed - runtime.activePlan.duration * .47) * 60));
+            return p.pos.toArray();
+          });
+          assert.ok(turn[1] > 2.4 && turn[1] < 3.2 && turn[2] > 70.32 && turn[2] < 70.8,
+            'Walk around the central rail on the middle landing');
+          await capture(down ? 'turn-down' : 'turn-up');
+        }
+        const end = await evaluate(() => {
+          let count = 0;
+          while (p.climbing && count++ < 1200) step(1);
+          return {pos:p.pos.toArray(),yaw:p.bodyYaw,climbing:p.climbing};
+        });
+        await page.keyboard.up(resume);
+        const settled = await evaluate(() => {
+          step(35);
+          return {pos:p.pos.toArray(),grounded:p.onGround,climbing:p.climbing};
+        });
+        console.log(kind,down,end,settled);
+        await capture(kind+(down ? '-base' : 'top'));
+        assert.ok(!end.climbing && !settled.climbing && settled.grounded);
+        assert.ok(Math.cos(end.yaw) * (kind === 'stairs' ? 1 : -1) > .99, 'Departure heading');
+        assert.ok(Math.abs(settled.pos[1]-end.pos[1])<.05);
+        if (!down) assert.ok(settled.pos[1]-start[1]>3);
+        else assert.ok(Math.hypot(...settled.pos.map((x,i)=>x-start[i]))<.18);
+        continue;
+      }
+      await page.keyboard.press('e');
       await evaluate(() => step(1));
       assert.equal(await evaluate(() => p._traversal?.action.kind), kind);
       await page.waitForFunction(() => p._traversal?.ready, null, { timeout: 10000 });
       assert.equal(await evaluate(() => p._traversal.failed), false);
       const duration = await evaluate(() => c.interactionRuntime.activePlan.duration);
       await page.evaluate((n) => step(n), Math.round(duration * 25));
-      if (!down && kind !== 'bench') await capture(kind);
+
       const end = await page.evaluate(
         (n) => {
           step(n);
@@ -57,8 +117,7 @@ export async function checkInteractions(page, evaluate, capture) {
       );
       console.log(kind, down ? 'return' : 'use', end);
       if (!down) {
-        assert.equal(end.hold, kind !== 'ladder');
-        if (kind !== 'bench') assert.ok(end.pos[1] - start[1] > 3);
+        assert.equal(end.hold, true);
         await capture(kind + 'top');
       } else {
         assert.ok(end.grounded && !end.climbing);

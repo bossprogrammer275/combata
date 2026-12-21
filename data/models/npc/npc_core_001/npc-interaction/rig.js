@@ -74,6 +74,28 @@ export class NPCRig {
     const fb = end.endsWith('Foot') ? new THREE.Vector3(0,0,1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())) : new THREE.Vector3(0,0,-1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
     return solveTwoBone(u, l, e, target, { fallbackBend: fb, ...opts });
   }
+  // Aim the forearm along the palm before setting the wrist. Transfer
+  // pronation to the forearm around its own axis, preserving both the
+  // wrist position and the full calibrated hand transform.
+  grasp(side, target, orientation, weight, pole = null, elbowBias = .4) {
+    const name = side + 'Hand';
+    const gripDirection = this.palm(side).sub(this.pos(name)).normalize()
+      .applyQuaternion(this.quat(name).invert()).applyQuaternion(orientation);
+    this.ik(name, target, { gripDirection, weight, pole, elbowBias });
+    this.setWorldQuaternion(name, orientation, weight);
+    this.spreadTwist(side);
+  }
+  spreadTwist(side) {
+    const hand = this.bone(side + 'Hand');
+    const axis = hand.position.clone().normalize();
+    const q = hand.quaternion;
+    const projection = axis.x * q.x + axis.y * q.y + axis.z * q.z;
+    const roll = 2 * Math.atan2(projection * Math.sign(q.w), Math.abs(q.w));
+    const twist = new THREE.Quaternion().setFromAxisAngle(axis, THREE.MathUtils.clamp(roll * .78, -1.42, 1.42));
+    hand.parent.quaternion.multiply(twist);
+    q.premultiply(twist.invert());
+    hand.parent.updateMatrixWorld(true);
+  }
   /** IK so the PALM CENTRE (not the wrist bone) reaches `palmTarget`. The wrist->palm vector rotates with the forearm, so it is re-measured over a few passes. */
   ikPalm(side, palmTarget, { weight = 1, ...opts } = {}) {
     const names = [side + 'Arm', side + 'ForeArm', side + 'Hand']; const q0 = names.map(n => this.bones[n].quaternion.clone());
@@ -85,6 +107,7 @@ export class NPCRig {
     }
     r.palmError = this.palm(side).distanceTo(palmTarget);
     if (weight < 1) { names.forEach((n, i) => this.bones[n].quaternion.slerpQuaternions(q0[i], this.bones[n].quaternion.clone(), weight)); this.bones[names[0]].updateMatrixWorld(true); }
+    if (weight > 0) this.spreadTwist(side);
     return r;
   }
   setWorldQuaternion(boneName, q, w = 1) { setWorldQuaternion(this.bones[boneName], q, w); }

@@ -8,7 +8,7 @@ Start the server with `npm start`. The existing test world loads its authored Bu
 | Number keys or scroll near a stopped car | Highlight an available seat. The labels use the occupant's left and right. |
 | E | Sit immediately in the selected seat or exit a stopped vehicle. |
 | Shift + E | Pick the front passenger seat directly. |
-| V | Switch viewpoint, including the cockpit while seated. |
+| V | Switch viewpoint. In the cockpit, acceleration leaves your seat position, viewing angle and field of view unchanged. |
 | W A S D and Space while driving | Throttle, brake, steer and handbrake. Passengers have no drive controls. |
 | Q, right mouse, left mouse | Sling or draw the rifle, aim and fire. |
 | R | Reload while standing still with the rifle drawn and aim released. |
@@ -16,13 +16,13 @@ Start the server with `npm start`. The existing test world loads its authored Bu
 | J | Spawn one practice opponent in open space when no hostile is alive. |
 | Space, Z or F | Tap once facing a climbable within 1.15 m. Thin fences take you over. On a surface at least 0.90 m deep with standing room you stop on top. Release and tap again for another climb. F also interacts with nearby loot. |
 | E next to the bench | Sit down. Press E again to stand. |
-| Space near the stairs or ladder | Use both stair flights or climb the ladder. Tap Space at the top to descend. Space elsewhere jumps. |
+| W or ↑ / S or ↓ on stairs and ladders | Approach the bottom facing the steps or rungs. Hold W or ↑ to climb, S or ↓ to descend. Release to pause. Reverse direction at any point. You turn on the stairs and stay facing the ladder. |
 | T near a stopped bus | Board the aisle. Use WASD and mouse to explore. Scroll to select a nearby free seat and press E to sit. There are 26 passenger seats. T stands up from a seat or exits from the aisle. |
 | N near a stopped bus | Invite a free civilian within 22 m of the door. They reserve a seat, walk aboard, sit and leave at a stop after 30 seconds. |
 | I or L next to a stopped vehicle | Toggle the hood or boot. The Iveco uses the front hood and rear cargo doors. The rear-engine Chiron uses the rear covers and front luggage lid. |
 | Shift or C in the Little Bird | Climb or descend. W and S fly forward and backward. A and D turn. Land and slow down before exiting. |
 
-The ladder is on the yellow rails at (52, 54.33) in the test world. Approach the staircase at (78.42, 65.75). The bench is near (21.6, 29.3). Coordinates are X and Z in metres. Tap J on open ground for a practice fight, then close the distance and press P to strike.
+The ladder is on the yellow rails at (52, 54.21) in the test world. Approach the staircase at (78.42, 65.81). The bench is near (21.6, 29.3). Coordinates are X and Z in metres. Tap J on open ground for a practice fight, then close the distance and press P to strike.
 
 The Little Bird has a pilot seat and one passenger seat. Use **K** to customize the fuselage, main and tail rotor color, and body finish. The pilot’s right hand follows the cyclic as you steer and the left follows the collective as you climb or descend. The passenger rests both hands on their thighs. The gauge displays height above ground in metres and horizontal speed in km/h. Wait for the skids to touch down and slow before pressing **E**. The rotors coast to a stop after exit.
 
@@ -58,4 +58,4 @@ Run `npm run test:vehicles` to compare the four road vehicles on a flat test sur
 
 Run `npm run test:npc`, `npm run test:test-world`, `npm run test:asset-calibration` and `npm run test:vehicles` for the headless checks. Run `node data/models/npc/npc_core_001/tests/weapon.test.mjs` for the real rifle and skeleton.
 
-With the server running, `npm run test:flight` checks the workshop, spawning, flight controls, grip, landing and rotor shutdown. `npm run test:gameplay` steps the actual game and Rapier in Chromium. `npm run test:interactions` covers the bench, ladder, stairs, bus, panels, collisions, motorcycle and flight. `npm run test:fit` isolates the models, renders wardrobe and cockpit samples, checks seat separation and tests both steering limits. Use the Playwright browser or set `CHROMIUM` to the system browser executable. The optional `BASE` and `SHOTS` environment variables select the server and capture folder. Inspect the images for intersections as well as the numerical results. The fit test also checks intersections between the skinned hand triangles and the moving control surfaces across three body builds. It measures the nearest point on each digit, with limits of 2 mm for vehicles and 5 mm for the rifle. These samples cannot rule out clipping throughout a continuous animation. Software WebGL timings do not predict device frame rates.
+With the server running, `npm run test:flight` checks the workshop, spawning, flight controls, grip, landing and rotor shutdown. `npm run test:gameplay` steps the actual game and Rapier in Chromium. `npm run test:interactions` covers the bench, ladder, stairs, bus, panels, collisions, motorcycle and flight. It checks the walk up to the stairs and ladder, a 30-frame pause, a reversal, the middle landing on both flights and the heading and ground contact at each exit. `npm run test:fit` isolates the models, renders wardrobe and cockpit samples, checks seat separation and tests both steering limits. It also measures forearm-to-palm angles and verifies that the camera keeps the same view relative to the vehicle at different speeds. Use the Playwright browser or set `CHROMIUM` to the system browser executable. The optional `BASE` and `SHOTS` environment variables select the server and capture folder. Inspect the images for intersections as well as the numerical results. The fit test also checks intersections between the skinned hand triangles and the moving control surfaces across three body builds. It measures the nearest point on each digit, with limits of 2 mm for vehicles and 5 mm for the rifle. These samples cannot rule out clipping throughout a continuous animation. Software WebGL timings do not predict device frame rates.

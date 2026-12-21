@@ -318,7 +318,12 @@ export class Player {
       return;
     }
 
-    // ---- CLIMB STATE MACHINE — all user controls disabled during climb ----
+    // S means descend on the route. Do not turn it into a backwards
+    // walk into the first riser when the player reaches the ground.
+    if (this._releasedAtBase) {
+      if (k.forward < 0) k = { ...k, forward: 0 };
+      else this._releasedAtBase = false;
+    }
     this._traversalCooldown = Math.max(0, this._traversalCooldown - Math.min(Math.max(dt, 0), 0.05));
     if (this._climbPhase) {
       const importedInteraction = this._traversal?.imported === true;
@@ -342,6 +347,16 @@ export class Player {
       return;
     }
 
+    // W / Up engages the lower approach, S / Down the upper approach.
+    // Crossing past the entrance sideways should not capture the player.
+    if (k.forward && !k.right && this.onGround && !this.actionAnimation &&
+        !this.nearPortal && this._traversalCooldown <= 0) {
+      const a = nearAction(this);
+      if (a && a.down === (k.forward < 0) && a.start.distanceTo(this.pos) < .54) {
+        const toward = -Math.sin(this.yaw)*a.direction.x - Math.cos(this.yaw)*a.direction.z;
+        if ((a.down || toward > .45) && this._startClimb(a)) return;
+      }
+    }
     const frameStartX = this.pos.x;
     const frameStartZ = this.pos.z;
     this.crouched = !!k.crouch;
@@ -377,7 +392,7 @@ export class Player {
     // Jumping.fbx supplies the idle-start pose; physics handles takeoff, gravity,
     // collision, apex and landing for every jump.
     if ((jumpPressed || k.climb) && this.onGround && !this.nearPortal && !this.actionAnimation && this._traversalCooldown<=0) {
-      const action=this.nearestClimbable();
+      const action=findCrossing(this.world, this.pos, this.yaw, this.radius);
       if(action && this._startClimb(action))return;
     }
     if (jumpPressed && this.onGround && !this.climbing) {
@@ -479,7 +494,7 @@ export class Player {
       }
     }
 
-    // climb trigger — GTA-style: press F to start climbing, then all controls are disabled
+    // A short approach can bring a crossing in range during the frame.
     if (k.climb && this._traversalCooldown <= 0 && this.onGround && !this.skydive && !this._climbPhase && !this.nearPortal) {
       const crossing = findCrossing(this.world, this.pos, this.yaw, this.radius);
       if (crossing && this._startClimb(crossing)) return;
@@ -606,7 +621,7 @@ export class Player {
     }
   }
 
-  handleClimb(dt) {
+  handleClimb(dt, input) {
     const state = this._traversal;
     if (!state || state.completed || state.aborted) return;
     if (!state.imported || state.failed) { state.aborted = true; return; }
@@ -626,7 +641,28 @@ export class Player {
       return;
     }
     const runtime=this.char.interactionRuntime;
-    if (!state.action.down && ['bench','stairs'].includes(state.action.kind)
+    const route = runtime.activePlan;
+    if (route?.manual) {
+      const axis = input.forward || 0;
+      const before = runtime.elapsed;
+      this.char.update(dt, axis);
+      this.pos.copy(this.char.root.position);
+      this.bodyYaw = this.yaw = state.action.ladder ? Math.atan2(-state.action.direction.x,-state.action.direction.z)
+        : this.char.root.rotation.y - Math.PI;
+      state.normal = this._climbWallNormal.set(Math.sin(this.yaw),0,Math.cos(this.yaw));
+      this.physics?.setPlayerPosition(...this.pos.toArray());
+      if (Math.floor(before/route.stepTime) !== Math.floor(runtime.elapsed/route.stepTime))
+        this.audio.footstep(.58);
+      if (!this.char.interactionActive) {
+        state.completed = true;
+        this.onGround = true;
+        // Back off the bottom rung facing the ladder. Stair descents
+        // finish facing away, so consume the remaining held S input.
+        this._releasedAtBase = !state.action.ladder && axis < 0;
+      }
+      return;
+    }
+    if (!state.action.down && state.action.kind === 'bench'
         && runtime.activePlan && runtime.elapsed+dt>=runtime.activePlan.duration-.0001){
       runtime.activePlan.evaluate(runtime.activePlan.duration);
       this.pos.copy(this.char.root.position);
@@ -649,12 +685,12 @@ export class Player {
       state.planted = true;
       this.audio.footstep(.7);
     }
-    if (!this.char.interactionActive && !state.action.down && ['bench','stairs'].includes(state.action.kind)) {
+    if (!this.char.interactionActive && !state.action.down && state.action.kind === 'bench') {
       state.hold=true;
       return;
     }
     if (!this.char.interactionActive) {
-      if(state.action.kind==='bench'||state.action.kind==='stairs')this.pos.copy(state.lastSafePosition || this.pos);
+      if(state.action.kind==='bench')this.pos.copy(state.lastSafePosition || this.pos);
       this.onGround = true; state.completed = true; }
   }
 
@@ -701,7 +737,11 @@ export class Player {
     const {direction:toward, collider} = crossing;
     const state = { imported: true, ready: false, failed: false, completed: false, aborted: false, lastSafePosition: this.pos.clone() };
     this._traversal = state;
-    this.yaw = Math.atan2(-toward.x, -toward.z);
+    // Approach the top in the uphill heading, then pivot on the landing
+    // under S input. A player already facing the steps can descend directly.
+    const pivot = crossing.kind === 'stairs' && crossing.down &&
+      Math.sin(this.bodyYaw)*toward.x + Math.cos(this.bodyYaw)*toward.z > 0;
+    this.yaw = Math.atan2(-toward.x, -toward.z) + (pivot ? Math.PI : 0);
     this.bodyYaw = this.yaw;
     this.aimAmount = 0;
     this.sprinting = false;
@@ -711,19 +751,16 @@ export class Player {
     this.climbTarget = collider;
     this._climbCol = collider;
     this._climbStart = this.pos.clone();
-    this._climbWallNormal = toward.clone().negate();
+    this._climbWallNormal = toward.clone().multiplyScalar(pivot ? 1 : -1);
     this._climbPhase = 'interaction';
     if (this.physics) this.physics.setPlayerPosition(this.pos.x, this.pos.y, this.pos.z);
     this.char.interactionRuntime?.weaponSystem?.stow();
     this.physics?.setPlayerCollisionEnabled(false);
     this.char.setFirstPerson(false);
     state.action = crossing;
-    if(crossing.kind==='stairs'&&crossing.down){
-      const bottom=this.world.actions.find(a=>a.model===crossing.model&&!a.down);
-      if(bottom)state.lastSafePosition.copy(bottom.start);
-    }
+    if (crossing.ladder || crossing.kind === 'stairs') this.onGround = false;
     const request = crossing.kind==='bench' ? {action: crossing.down?'stand':'sit',slot:crossing.slot}
-      : crossing.kind==='stairs' ? {action:crossing.down?'down':'up',fullFlight:true}
+      : crossing.kind==='stairs' ? {action:crossing.down?'down':'up',fullFlight:true,landing:crossing.landing,turn:crossing.turn,pivot}
       : crossing.ladder ? crossing : {crossing};
     this.char.playInteraction(crossing.model || null, request, this.pos)
       .then(ok => { if (this._traversal === state) { state.ready = true; state.failed = !ok; } })

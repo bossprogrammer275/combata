@@ -404,6 +404,9 @@
     }
   ],
   "testWorld": {
+    "stairLanding": { "x": 79.54, "y": 5.6221, "z": 64.56, "width": 1.8, "depth": 2.4,
+      "turn": { "x": 78.98, "y": 2.8221, "z": 70.34, "width": 2.2, "depth": 1.32 }
+    },
     "referenceWall": {
       "x": -112,
       "z": 30,

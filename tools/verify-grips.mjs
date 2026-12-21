@@ -128,7 +128,10 @@ export async function verifyGrips(page) {
             left ? car.flight.collective : car.flight.cyclic;
           const target = rifle ? w.anchorWorld(left ? 'foregripPalm' : 'grip') : gripPoint(car, left ? 1 : -1);
           const error = w.rig.palm(side).distanceTo(target);
-          results.push({ kind, side, build, turn, error, ...measureHand(side, control) });
+          const wrist = w.rig.pos(side + 'Hand');
+          const forearm = wrist.clone().sub(w.rig.pos(side + 'ForeArm'));
+          const bend = T.MathUtils.radToDeg(forearm.angleTo(w.rig.palm(side).sub(wrist)));
+          results.push({ kind, side, build, turn, bend, error, ...measureHand(side, control) });
         }
       }
       return results;
@@ -139,6 +142,7 @@ export async function verifyGrips(page) {
       console.log('Contact', label);
       assert.ok(sample.error < .001, label);
       assert.equal(sample.hits, 0, label);
+      assert.ok(sample.bend < (kind === 'bike' || kind === 'heli' ? 50 : 68), label);
       for (const digit of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'])
         assert.ok(sample.mm[digit] < (kind === 'rifle' ? 5 : 2), label);
     }

@@ -190,8 +190,7 @@ export class WeaponSystem {
     const pose = this.grips[side];
     const hand = side + 'Hand';
     const orientation = q.clone().multiply(pose.wrist);
-    rig.ik(hand, pose.offset.clone().applyMatrix4(this.gunWorld), { weight });
-    rig.setWorldQuaternion(hand, orientation, weight);
+    rig.grasp(side, pose.offset.clone().applyMatrix4(this.gunWorld), orientation, weight);
     for (const [bone, rotation] of pose.fingers) bone.quaternion.slerp(rotation, weight);
     rig.bone(hand).updateMatrixWorld(true);
   }

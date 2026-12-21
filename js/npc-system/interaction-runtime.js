@@ -1,4 +1,4 @@
-import { ladderPlan, stairPlan } from '../prop-actions.js';
+import { ladderPlan, stairPlan, withApproach } from '../prop-actions.js';
 import { planCrossing } from './crossing.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
@@ -146,10 +146,10 @@ export class NpcInteractionRuntime {
 
   async createPlan(assetRoot, request = {}, npcPosition = this.instance.root.position) {
     if(request.ladder){
-      await this.prepare(['walk','idle','ladder_climb_up','crouch_idle']);
+      await this.prepare(['walk','idle','ladder_climb_up','obstacle_climb']);
       this.rig.mixer.stopAllAction();
       this.rig._clean=null;
-      return ladderPlan(this.rig,this.clipData,request);
+      return withApproach(this.rig, npcPosition.clone(), ladderPlan(this.rig,this.clipData,request));
     }
     if (request.crossing) {
       await this.prepare(['idle','walk','crouch_idle','jump_idle','obstacle_climb']);
@@ -181,7 +181,8 @@ export class NpcInteractionRuntime {
 
     this.rig.mixer.stopAllAction();
     this.rig._clean=null;
-    if(calibrated.type==='stairs' && request.fullFlight)return stairPlan(this.rig,this.clipData,prop,request.action);
+    if(calibrated.type==='stairs' && request.fullFlight)
+      return withApproach(this.rig, npc, stairPlan(this.rig,prop,request));
     const options = { ...request };
     if (calibrated.type === 'obstacle') {
       const toward = prop.position.clone().sub(npc).setY(0);
@@ -215,8 +216,9 @@ export class NpcInteractionRuntime {
       this.weaponSystem.tick(0);
     }
     this.activePlan = plan;
-    this.elapsed = 0;
-    plan.evaluate(0);
+    this.elapsed = plan.manual && plan.down ? plan.duration : 0;
+    this.turn = plan.down && !plan.pivot ? 1 : 0;
+    plan.evaluate(this.elapsed, this.turn);
     if (this.weaponSystem) {
       this.weaponSystem.rightIK = 0;
       this.weaponSystem.leftIK = 0;
@@ -241,10 +243,20 @@ export class NpcInteractionRuntime {
     this.clearPoseLayers();
   }
 
-  update(dt) {
-    if (!this.activePlan) return false;
-    this.elapsed = Math.min(this.activePlan.duration, this.elapsed + Math.max(0, dt));
-    this.activePlan.evaluate(this.elapsed);
+  update(dt, input = 0) {
+    const plan = this.activePlan;
+    if (!plan) return false;
+    const rate = plan.manual ? THREE.MathUtils.clamp(input, -1, 1) : 1;
+    if (!rate) return true;
+    // A stair reversal turns in place. The ladder clip always faces its rungs.
+    const goal = rate < 0 ? 1 : 0;
+    if (plan.turnInPlace && this.turn !== goal) {
+      this.turn += Math.sign(goal-this.turn) * Math.min(Math.abs(goal-this.turn),dt/.38);
+      plan.evaluate(this.elapsed,this.turn);
+      return true;
+    }
+    this.elapsed = THREE.MathUtils.clamp(this.elapsed + rate * Math.max(0,dt),0,plan.duration);
+    plan.evaluate(this.elapsed,this.turn);
     if (this.weaponSystem) {
       this.weaponSystem.tick(dt);
       this.weaponSystem.rightIK = 0;
@@ -252,7 +264,7 @@ export class NpcInteractionRuntime {
       this.weaponSystem.handBlend = 0;
       this.weaponSystem.apply();
     }
-    if (this.elapsed >= this.activePlan.duration - 1e-5) {
+    if (rate > 0 ? this.elapsed >= plan.duration - 1e-5 : this.elapsed <= 1e-5) {
       this.activePlan = null;
       this.clearPoseLayers();
       return false;

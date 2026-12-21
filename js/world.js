@@ -1129,6 +1129,31 @@ export class World {
       this.group.add(grass);
     }
 
+    // The isolated switchback has no building floor beyond the last tread.
+    if (spec.stairLanding) {
+      const { x, y, z, width, depth } = spec.stairLanding;
+      this.stairLanding = spec.stairLanding;
+      const turn = spec.stairLanding.turn;
+      if (turn) {
+        this.box(turn.x, turn.y-.14, turn.z, turn.width, .14, turn.depth, concrete);
+        const outer = turn.z + turn.depth/2 - .05;
+        for (const side of [-1,1]) {
+          const post = turn.x + side*(turn.width/2-.05);
+          this.box(post, 0, outer, .1, turn.y+.96, .1, concrete);
+          this.box(post, turn.y+.91, turn.z, .06, .06, turn.depth, markerMaterial);
+        }
+        this.box(turn.x, turn.y+.91, outer, turn.width, .06, .06, markerMaterial);
+      }
+      this.box(x, y-.16, z, width, .16, depth, concrete);
+      for (const side of [-1,1]) {
+        const edge = x + side*(width/2-.055);
+        this.box(edge, 0, z-depth/2+.12, .15, y, .15, concrete);
+        for (const end of [-1,1]) this.box(edge,y,z+end*(depth/2-.08),.065,.98,.065,markerMaterial);
+        this.box(edge,y+.93,z,.065,.065,depth,markerMaterial);
+      }
+      this.box(x,y+.93,z-depth/2+.08,width,.065,.065,markerMaterial);
+    }
+
     // Fixed metre ruler and one-metre cube stay visible in the test map.
     const reference = spec.referenceWall || { x: -108, z: -100, width: 12, height: 5 };
     const rx = Number(reference.x) || 0, rz = Number(reference.z) || 0;
@@ -1167,7 +1192,7 @@ export class World {
         this.group.add(mesh);
         Object.assign(collider,{mass:obstacle.mass,mesh,bvh:this.bvhWorld});
       }
-      if (obstacle.type==='ladder') addLadder(this,x,y,z-d/2-.16,h);
+      if (obstacle.type==='ladder') addLadder(this,x,y,z-d/2-.28,h);
       if (obstacle.name) this.namedLocations.push({ x, z, name: obstacle.name, color: '#e2c76b' });
       if (index < 0) console.debug('unused test obstacle', index);
     }

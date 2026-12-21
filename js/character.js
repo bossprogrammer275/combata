@@ -317,9 +317,9 @@ export class Character {
     this._poseMode = '';
   }
 
-  update(dt) {
+  update(dt, traversalInput = 0) {
     if (this.interactionActive && this.interactionRuntime) {
-      this.interactionActive = this.interactionRuntime.update(dt);
+      this.interactionActive = this.interactionRuntime.update(dt, traversalInput);
       if (!this.interactionActive) this._poseMode = '';
       return;
     }

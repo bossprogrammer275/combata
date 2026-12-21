@@ -3146,8 +3146,9 @@ export class VehicleSystem {
       mouseDX: input.mouseDX || 0,
       mouseDY: input.mouseDY || 0,
       dt,
-      throttle: v._pendingDriveInput?.throttle || 0,
-      speed: curSpd,
+      // Free look in a cabin belongs to the occupant, even under throttle.
+      throttle: this.interiorView ? 0 : v._pendingDriveInput?.throttle || 0,
+      speed: this.interiorView ? 0 : curSpd,
     });
     this._lookYaw = lookState.yaw;
     this._lookPitch = lookState.pitch;
@@ -3179,16 +3180,18 @@ export class VehicleSystem {
       const lookLocal = new THREE.Vector3(
         side || 0, eyeY, eyeZ,
       ).add(lookDirection).applyQuaternion(rotation);
-      const cabinPosition = v.pos.clone().add(cameraLocal);
-      const cabinLook = v.pos.clone().add(lookLocal);
+      const cabinPosition = v.root.position.clone().add(cameraLocal);
+      const cabinLook = v.root.position.clone().add(lookLocal);
       if (!this._camPos) { this._camPos = cabinPosition.clone(); this._camLook = cabinLook.clone(); }
       // The eye must travel with the seat even at high speeds.
       this._camPos.copy(cabinPosition);
       this._camLook.copy(cabinLook);
       this.camera.position.copy(this._camPos);
-      this.camera.lookAt(this._camLook);
+      this.camera.quaternion.copy(rotation).multiply(
+        new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(
+          new THREE.Vector3(), lookDirection, new THREE.Vector3(0, 1, 0))));
       const fov = cabin.fov || 82;
-      if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 8); this.camera.updateProjectionMatrix(); }
+      if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
       player.pos.copy(this._vehicleAnchorWorld(v,'occupant'));
       player.yaw = this._worldYaw(v);
       if (this.physics) this.physics.setPlayerPosition(player.pos.x, player.pos.y, player.pos.z);
