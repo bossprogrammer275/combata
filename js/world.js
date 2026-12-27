@@ -3,6 +3,15 @@ import {addLadder,registerProp} from './prop-actions.js';
 import * as THREE from 'three';
 import { validateTraversalPath, capsuleIntersectsAabb } from './traversal-physics.js';
 
+// Capture and release the same records. Doors and traversal entries retain
+// meshes even after their group is detached from the scene.
+const CHUNK_ARRAYS = [
+  'colliders', 'climbables', 'actions', 'interiors', 'portals', 'roofAccess',
+  'npcInteractables', 'reactiveObjects', 'coverPoints', 'worldKitComponents',
+  '_buildingData', 'vehicleSpawns', 'roadPhysicsMeshes', 'calibratedRoadChains',
+  'calibratedTraversalCandidates', 'calibratedDoors',
+];
+
 function yieldStreamingWork() {
   return new Promise(resolve => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(resolve, { timeout: 90 });
@@ -11,7 +20,7 @@ function yieldStreamingWork() {
 }
 import * as TEX from './textures.js';
 import { createGroundRendererMaterial } from './ground-renderer.js';
-import { GLTFLoader } from './lib/GLTFLoader.js';
+import { createModelLoader } from './asset-budget.js';
 import { BVHWorld } from './bvh-collision.js';
 import { Atmosphere } from './atmosphere.js';
 import { loadAssetOverrides, applyAssetOverrides } from './asset-overrides.js';
@@ -104,7 +113,12 @@ export class World {
       loadMoveThreshold: THREE.MathUtils.clamp(streamNumber(streamSpec.loadMoveThreshold, 6), 3, 24),
       assetConcurrency: Math.round(THREE.MathUtils.clamp(streamNumber(streamSpec.assetConcurrency, 2), 1, 4)),
     };
+    if ((Number(renderCapabilities.deviceMemory) || 4) <= 4 || ['ultra-low', 'low', 'balanced'].includes(quality)) {
+      this._streamingConfig.assetConcurrency = 1;
+    }
     this._streamingChunks = new Map();
+    this._residentChunks = new Set();
+    this._totalPlacements = 0;
     this._streamingQueue = [];
     this._streamingLoading = false;
     this._streamingElapsed = 0;
@@ -113,7 +127,7 @@ export class World {
     this._streamingDeferredChunks = 0;
     this._activeStreamingChunk = null;
     this._glbUrlRefCounts = new Map();
-    const requestedAnisotropy = quality === 'ultra' ? 16 : quality === 'high' ? 8 : quality === 'medium' ? 4 : quality === 'low' ? 2 : 1;
+    const requestedAnisotropy = quality === 'ultra' ? 16 : quality === 'high' ? 8 : (quality === 'medium' || quality === 'balanced') ? 4 : quality === 'low' ? 2 : 1;
     this._maxAnisotropy = Math.min(requestedAnisotropy, Number(renderCapabilities.maxAnisotropy) || 4);
     this._deviceMemoryGB = Math.max(1, Number(renderCapabilities.deviceMemory) || 4);
     TEX.configureTextureAnisotropy(this._maxAnisotropy);
@@ -162,7 +176,7 @@ export class World {
         if (!material) continue;
         for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap', 'alphaMap']) {
           const texture = material[key];
-          if (texture) {
+          if (texture && texture.anisotropy !== this._maxAnisotropy) {
             texture.anisotropy = this._maxAnisotropy;
             texture.needsUpdate = true;
           }
@@ -232,10 +246,13 @@ export class World {
   get _perimRoof()    { return [[90, 86, 80], [105, 95, 82], [78, 82, 88], [95, 88, 78], [84, 90, 82]]; }
 
   // ===== COLLIDERS =====
-  addCollider(x, y, z, w, h, d, climb = false, type = null) {
+  addCollider(x, y, z, w, h, d, climb = false, type = null, chunk = this._activeStreamingChunk) {
     const c = { min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + h, z + d / 2) };
     if (type) c.type = type;
-    if (this._activeStreamingChunk) c._streamChunkKey = this._activeStreamingChunk.key;
+    if (chunk) {
+      c._streamChunkKey = chunk.key;
+      chunk.loadingColliders.push(c);
+    }
     // Climbables remain solid while approaching them; the separate climbable
     // registry only adds vault/climb interaction. Previously they were excluded
     // from movement AABBs and Rapier, so fences were physically ghostlike.
@@ -1283,6 +1300,7 @@ export class World {
       return;
     }
 
+    this._totalPlacements = assets.length;
     const size = this._streamingConfig.chunkSize;
     for (const asset of assets) {
       const x = Number(asset.x) || 0;
@@ -1295,7 +1313,7 @@ export class World {
         const minX = gx * size, minZ = gz * size;
         chunk = {
           key, gx, gz, minX, minZ, maxX: minX + size, maxZ: minZ + size,
-          assets: [], state: 'unloaded', roots: [], assetUrls: new Map(),
+          assets: [], state: 'unloaded', roots: [], assetUrls: null,
           items: null, physicsBatch: null,
         };
         this._streamingChunks.set(key, chunk);
@@ -1304,10 +1322,7 @@ export class World {
     }
 
     const start = this.startPoint || { x: 0, z: 0 };
-    const initial = [...this._streamingChunks.values()]
-      .map(chunk => ({ chunk, distance: this._streamChunkDistance(chunk, start) }))
-      .filter(item => item.distance <= this._streamingConfig.initialRadius)
-      .sort((a, b) => a.distance - b.distance);
+    const initial = this._nearbyChunks(start, this._streamingConfig.initialRadius);
 
     // Load the spawn neighbourhood before gameplay starts. All remaining
     // chunks are queued by updateStreaming as the player/vehicle approaches.
@@ -1317,7 +1332,31 @@ export class World {
     console.info('[WorldStreaming] Initial neighbourhood ready:', this.getStreamingStats());
   }
 
+  // Probe only cells intersecting the search square. The size of an
+  // unvisited continent should not affect a player's streaming tick.
+  _nearbyChunks(position, radius) {
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.z)) return [];
+    const size = this._streamingConfig.chunkSize;
+    const minX = Math.floor((position.x - radius) / size);
+    const minZ = Math.floor((position.z - radius) / size);
+    const maxX = Math.floor((position.x + radius) / size);
+    const maxZ = Math.floor((position.z + radius) / size);
+    const nearby = [];
+    for (let x = minX; x <= maxX; x++) {
+      for (let z = minZ; z <= maxZ; z++) {
+        const chunk = this._streamingChunks.get(x + ',' + z);
+        if (!chunk || chunk.state !== 'unloaded') continue;
+        const distance = this._streamChunkDistance(chunk, position);
+        if (distance <= radius) nearby.push({ chunk, distance });
+      }
+    }
+    return nearby.sort((a, b) => a.distance - b.distance);
+  }
+
   _streamChunkDistance(chunk, position) {
+    // Large authored cells may have a half-diagonal beyond the load radius.
+    if (position.x >= chunk.minX && position.x < chunk.maxX
+      && position.z >= chunk.minZ && position.z < chunk.maxZ) return 0;
     const centerX = (chunk.minX + chunk.maxX) * 0.5;
     const centerZ = (chunk.minZ + chunk.maxZ) * 0.5;
     return Math.hypot(centerX - position.x, centerZ - position.z);
@@ -1330,14 +1369,12 @@ export class World {
     chunk.assetUrls = new Map();
     chunk.items = null;
 
-    const trackedArrays = [
-      'colliders', 'climbables', 'actions', 'interiors', 'portals', 'roofAccess',
-      'npcInteractables', 'reactiveObjects', 'coverPoints', 'worldKitComponents',
-      '_buildingData', 'vehicleSpawns', 'roadPhysicsMeshes', 'calibratedRoadChains', 'calibratedTraversalCandidates', 'calibratedTraversalCandidates',
-    ];
     const before = Object.create(null);
-    for (const name of trackedArrays) before[name] = this[name].length;
+    for (const name of CHUNK_ARRAYS) before[name] = this[name].length;
 
+    // Parked vehicle colliders can be added and removed between awaits.
+    // Track direct references so a changing array length cannot shift ownership.
+    chunk.loadingColliders = [];
     const previousChunk = this._activeStreamingChunk;
     this._activeStreamingChunk = chunk;
     try {
@@ -1360,10 +1397,14 @@ export class World {
     }
 
     const items = Object.create(null);
-    for (const name of trackedArrays) items[name] = this[name].slice(before[name]);
+    for (const name of CHUNK_ARRAYS) {
+      items[name] = name === 'colliders' ? chunk.loadingColliders : this[name].slice(before[name]);
+    }
+    chunk.loadingColliders = null;
     for (const surface of items.roadPhysicsMeshes) surface._streamChunkKey = chunk.key;
     chunk.items = items;
     chunk.state = 'loaded';
+    this._residentChunks.add(chunk);
 
     if (this._physics?.world) {
       try {
@@ -1407,7 +1448,7 @@ export class World {
         if (!material) continue;
         materials.add(material);
         for (const value of Object.values(material)) {
-          if (value?.isTexture) textures.add(value);
+          if (value?.isTexture && value !== this.scene.environment) textures.add(value);
         }
       }
     });
@@ -1416,7 +1457,12 @@ export class World {
       geometry.dispose();
     }
     for (const material of materials) material.dispose();
-    for (const texture of textures) texture.dispose();
+    const bitmaps = new Set();
+    for (const texture of textures) {
+      if (!THREE.Cache.enabled && texture.image?.close) bitmaps.add(texture.image);
+      texture.dispose();
+    }
+    for (const bitmap of bitmaps) bitmap.close();
   }
 
   _releaseStreamingAssetRefs(chunk) {
@@ -1449,11 +1495,8 @@ export class World {
       }
     }
 
-    for (const root of chunk.roots || []) {
-      this.bvhWorld?.removeModel(root);
-      if (root.parent) root.parent.remove(root);
-    }
-    for (const collider of items.colliders || []) this.bvhWorld?.removeAABB(collider);
+    this.bvhWorld?.removeChunk(chunk.roots, items.colliders, items.climbables);
+    for (const root of chunk.roots) root.removeFromParent();
 
     const removedBuildings = new Set(items._buildingData || []);
     const removedBuildingIndices = [];
@@ -1461,15 +1504,10 @@ export class World {
       if (removedBuildings.has(entry)) removedBuildingIndices.push(index);
     });
 
-    const arrays = [
-      'colliders', 'climbables', 'actions', 'interiors', 'portals', 'roofAccess',
-      'npcInteractables', 'reactiveObjects', 'coverPoints', 'worldKitComponents',
-      '_buildingData', 'vehicleSpawns', 'roadPhysicsMeshes', 'calibratedRoadChains',
-    ];
-    for (const name of arrays) this._removeArrayItems(this[name], items[name]);
+    for (const name of CHUNK_ARRAYS) this._removeArrayItems(this[name], items[name]);
 
     if (removedBuildingIndices.length) {
-      for (const portal of this.portals) {
+      for (const portal of [...this.portals, ...this.calibratedDoors]) {
         if (!Number.isInteger(portal.buildingIdx) || portal.buildingIdx < 0) continue;
         let shift = 0;
         for (const index of removedBuildingIndices) if (index < portal.buildingIdx) shift++;
@@ -1483,9 +1521,10 @@ export class World {
     this._releaseStreamingAssetRefs(chunk);
 
     chunk.roots = [];
-    chunk.assetUrls = new Map();
+    chunk.assetUrls = null;
     chunk.items = null;
     chunk.state = 'unloaded';
+    this._residentChunks.delete(chunk);
     console.info('[WorldStreaming] Unloaded ' + chunk.key);
     return true;
   }
@@ -1499,7 +1538,7 @@ export class World {
     physics.registerStaticBatch(staticColliders);
     physics.registerStaticRoadMeshes(staticRoads);
 
-    for (const chunk of this._streamingChunks.values()) {
+    for (const chunk of this._residentChunks) {
       if (chunk.state !== 'loaded' || !chunk.items || chunk.physicsBatch) continue;
       chunk.physicsBatch = physics.registerStreamingChunk(
         chunk.items.colliders, chunk.items.roadPhysicsMeshes,
@@ -1509,29 +1548,30 @@ export class World {
   }
 
   updateStreaming(position, dt = 1 / 60) {
-    if (!this._streamingConfig.enabled || !position || !this._streamingChunks.size) {
+    if (!this._streamingConfig.enabled || !Number.isFinite(position?.x) || !Number.isFinite(position?.z) || !this._streamingChunks.size) {
       return this.getStreamingStats();
     }
 
     this._streamingElapsed += Math.max(0, Number(dt) || 0);
     if (this._streamingElapsed < this._streamingConfig.updateInterval) return null;
     this._streamingElapsed = 0;
-    const wanted = [];
-    for (const chunk of this._streamingChunks.values()) {
-      const distance = this._streamChunkDistance(chunk, position);
-      if (chunk.state === 'loaded' && distance > this._streamingConfig.unloadRadius) {
+    // In-flight loads take slices of the tracking arrays. Don't remove
+    // earlier elements while a load is awaiting its next idle window.
+    if (this._streamingLoading) return null;
+    for (const chunk of this._residentChunks) {
+      if (this._streamChunkDistance(chunk, position) > this._streamingConfig.unloadRadius) {
         this._unloadStreamingChunk(chunk);
-      } else if (chunk.state === 'unloaded' && distance <= this._streamingConfig.loadRadius) {
-        wanted.push({ chunk, distance });
       }
     }
-    wanted.sort((a, b) => a.distance - b.distance);
+    const wanted = this._nearbyChunks(position, this._streamingConfig.loadRadius);
     this._streamingDeferredChunks = wanted.length;
     this._streamingQueue.length = 0;
-    // No background GLB decoding while stationary; trigger one cell after travel.
+    // Keep the idle gate at spawn. After travel, finish the immediate
+    // neighbourhood even if the player stops at a border or teleports.
     const lastLoad = this._streamingLastLoadPosition;
     const moved = lastLoad ? Math.hypot(position.x - lastLoad.x, position.z - lastLoad.z) : Infinity;
-    if (!this._streamingLoading && wanted.length && moved >= this._streamingConfig.loadMoveThreshold) {
+    const urgent = wanted.length && wanted[0].distance <= this._streamingConfig.initialRadius;
+    if (wanted.length && (urgent || moved >= this._streamingConfig.loadMoveThreshold)) {
       const next = wanted[0].chunk;
       this._streamingLive = true;
       this._streamingLastLoadPosition = { x: position.x, z: position.z };
@@ -1552,14 +1592,14 @@ export class World {
   }
 
   getStreamingStats() {
-    const loaded = [...this._streamingChunks.values()].filter(chunk => chunk.state === 'loaded');
-    const chunks = [...this._streamingChunks.values()];
+    let loadedPlacements = 0;
+    for (const chunk of this._residentChunks) loadedPlacements += chunk.assets.length;
     return {
       enabled: !!this._streamingConfig.enabled,
-      loadedChunks: loaded.length,
+      loadedChunks: this._residentChunks.size,
       totalChunks: this._streamingChunks.size,
-      loadedPlacements: loaded.reduce((sum, chunk) => sum + chunk.assets.length, 0),
-      totalPlacements: chunks.reduce((sum, chunk) => sum + chunk.assets.length, 0),
+      loadedPlacements,
+      totalPlacements: this._totalPlacements,
       loading: this._streamingLoading,
       queued: this._streamingQueue.length,
       deferredChunks: this._streamingDeferredChunks || 0,
@@ -1577,7 +1617,11 @@ export class World {
         .then(response => response.ok ? response.json() : null)
         .then(data => Array.isArray(data?.boxes) ? data : null)
         .catch(() => null);
-      this._collisionManifestPromises.set(url, pending);
+      // Many unique city blocks may be visited in one session. Only keep
+      // recent sidecars hot. Placed colliders already own their coordinates.
+      const cache = this._collisionManifestPromises;
+      if (cache.size >= 64) cache.delete(cache.keys().next().value);
+      cache.set(url, pending);
     }
     return pending;
   }
@@ -1647,7 +1691,7 @@ export class World {
   }
 
   async _loadGLBAsset(a) {
-    if (!this._gltfLoader) this._gltfLoader = new GLTFLoader();
+    if (!this._gltfLoader) this._gltfLoader = createModelLoader();
     if (!this._glbModelCache) this._glbModelCache = new Map();
     try {
       let baseScene = this._glbModelCache.get(a.url);
@@ -1847,7 +1891,7 @@ export class World {
         const applyAnisotropy = material => {
           if (!material) return;
           for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap', 'alphaMap']) {
-            if (material[key]) {
+            if (material[key] && material[key].anisotropy !== anisotropy) {
               material[key].anisotropy = anisotropy;
               material[key].needsUpdate = true;
             }
@@ -1858,7 +1902,6 @@ export class World {
           if (mat.metalness < 0.01 && mat.roughness < 0.5) mat.metalness = 0.05;
           if (envMap && !mat.envMap) { mat.envMap = envMap; mat.envMapIntensity = this._quality === 'ultra' ? 0.55 : 0.35; }
           applyAnisotropy(mat);
-          mat.needsUpdate = true;
         } else if (mat && mat.isMeshPhongMaterial) {
           const std = new THREE.MeshStandardMaterial({
             color: mat.color,
@@ -3990,7 +4033,7 @@ export class World {
     if (this._roadPackPromise) return this._roadPackPromise;
 
     this._roadPackPromise = (async () => {
-      const loader = this._gltfLoader || (this._gltfLoader = new GLTFLoader());
+      const loader = this._gltfLoader || (this._gltfLoader = createModelLoader());
       const gltf = await loader.loadAsync('./data/models/assets/roads/road_pack/scene.gltf');
       const prefabs = new Map();
       gltf.scene.updateMatrixWorld(true);
@@ -4193,7 +4236,7 @@ export class World {
     if (this._bridgeKitPromise) return this._bridgeKitPromise;
 
     this._bridgeKitPromise = (async () => {
-      const loader = this._gltfLoader || (this._gltfLoader = new GLTFLoader());
+      const loader = this._gltfLoader || (this._gltfLoader = createModelLoader());
       const gltf = await loader.loadAsync(WORLD_BRIDGE_KIT_URL);
       const calibration = await loadAssetCalibration(WORLD_BRIDGE_KIT_URL);
       const applied = applyAssetCalibration(gltf.scene, calibration);
@@ -4691,7 +4734,7 @@ export class World {
     if (this._sidewalkKitPromise) return this._sidewalkKitPromise;
 
     this._sidewalkKitPromise = (async () => {
-      const loader = this._gltfLoader || (this._gltfLoader = new GLTFLoader());
+      const loader = this._gltfLoader || (this._gltfLoader = createModelLoader());
       const gltf = await loader.loadAsync('./data/models/assets/roads/sidewalks/scene.gltf');
       const kit = new Map();
       gltf.scene.updateMatrixWorld(true);

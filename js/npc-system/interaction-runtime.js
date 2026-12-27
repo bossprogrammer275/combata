@@ -1,7 +1,7 @@
 import { ladderPlan, stairPlan, withApproach } from '../prop-actions.js';
 import { planCrossing } from './crossing.js';
 import * as THREE from 'three';
-import { GLTFLoader } from '../lib/GLTFLoader.js';
+import { createModelLoader } from '../asset-budget.js';
 import { loadNpcCoreClip, loadNpcCoreInteractionClip, NPC_CORE_ROOT, NPC_CORE_TARGET_HEIGHT } from './core-assets.js';
 import {
   NPCRig, PropInstance, planInteraction, WeaponSystem, buildGun,
@@ -275,7 +275,7 @@ export class NpcInteractionRuntime {
   async prepareWeapon() {
     await this.prepare(['idle', 'rifle_aim_idle']);
     if (this.weaponSystem) return this.weaponSystem;
-    weaponTemplate ??= new GLTFLoader().loadAsync(WEAPON_URL).catch(error => {
+    weaponTemplate ??= createModelLoader().loadAsync(WEAPON_URL).catch(error => {
       weaponTemplate = null;
       throw error;
     });

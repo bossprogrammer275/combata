@@ -1,3 +1,4 @@
+import { prepareVehicleLod } from './vehicle-lod.js';
 import { cockpitSkin } from './wardrobe.js';
 import {walkBus,aisleCamera} from './bus.js';
 import {registerFleet,rigChironPanels,buildImport,cloneVehicle,cabin,fitImport,fly,advanceRotors} from './fleet.js';
@@ -8,7 +9,7 @@ import { paintCar, preferences } from "./appearance.js";
 import { batchWheelParts, fitCabin, sampleCabin, releasePanel } from "./vehicle-rig.js";
 // VehicleSystem — GTA-style arcade driving with real physics feel + speedometer.
 import * as THREE from 'three';
-import { GLTFLoader } from './lib/GLTFLoader.js';
+import { createModelLoader } from './asset-budget.js';
 import { getWorldKitLengthScalePlan } from './world-kit.js';
 import { loadAssetOverrides, applyAssetOverrides } from './asset-overrides.js';
 import { loadAssetCalibration, applyAssetCalibration, getCalibratedComponents } from './asset-calibration.js';
@@ -723,7 +724,7 @@ export function rotBoxXZ(bb, yaw, out) {
 // Car source files are persisted by the service worker. Avoid the old
 // model-loader prefetch here: its raw buffers were not consumed by this
 // dedicated GLTFLoader, so it fetched large car files a second time.
-const loader = new GLTFLoader();
+const loader = createModelLoader();
 const _modelCache = Object.create(null);
 const _modelLoadPromises = new Map();
 const _modelLoadQueue = [];
@@ -2022,7 +2023,7 @@ export class VehicleSystem {
     // BVH world, so a single reference is enough to add/remove it.
     this._removeParkedCollider(v);
     const b = this._parkedAABB(v);
-    v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d);
+    v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d, false, null, null);
     syncParkedParts(this.world,v);
     if (this.physics && v.rapierBody) {
       this.physics.updateVehicleBody(v.rapierBody, v.pos.x, v.pos.y, v.pos.z, this._worldYaw(v));
@@ -2051,7 +2052,7 @@ export class VehicleSystem {
     const i = this.world.colliders.indexOf(old);
     if (i >= 0) this.world.colliders.splice(i, 1);
     if (this.world.bvhWorld) this.world.bvhWorld.removeAABB(old);
-    v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d);
+    v.parkedCol = this.world.addCollider(b.x, b.y, b.z, b.w, b.h, b.d, false, null, null);
     syncParkedParts(this.world,v);
   }
 
@@ -2478,6 +2479,7 @@ export class VehicleSystem {
       v.signal='Off';
       paintCar(clone,kind,style);
       v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[CAR_MODELS[kind]?.url || kind]);
+      prepareVehicleLod(v);
       this.vehicles.push(v);
       if (this.physicsDebugEnabled) this._ensurePhysicsDebugVehicle(v);
       this._addParkedCollider(v);

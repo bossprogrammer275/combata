@@ -177,7 +177,7 @@ export function syncParkedParts(world, car) {
     }
     if (next) {
       const center=next.getCenter(new V()), size=next.getSize(new V());
-      part.bounds=world.addCollider(center.x,next.min.y,center.z,size.x,size.y,size.z,false,car.flight?'tail':'panel');
+      part.bounds=world.addCollider(center.x,next.min.y,center.z,size.x,size.y,size.z,false,car.flight?'tail':'panel',null);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { CharacterTextures } from './asset-budget.js';
 import * as T from 'three';
 
 export const caps = ['None', 'Baseball', 'Snapback', 'Reverse', 'Bucket', 'Beanie'];
@@ -43,7 +44,7 @@ export function variation(seed) {
 const images = new Map();
 function clothNormal(file) {
   if (!images.has(file)) {
-    const normal = new T.TextureLoader().load(
+    const normal = new CharacterTextures().load(
       './data/models/npc/npc_core_001/textures/' + file + '_normal.png',
     );
     normal.name = file;

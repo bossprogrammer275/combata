@@ -64,10 +64,10 @@ export class Profile {
       }
     } catch (e) { console.warn('profile load failed', e); }
     this.data = JSON.parse(JSON.stringify(DEFAULTS));
-    // First run on genuinely low-end hardware: start at Low. Low still renders
-    // at native resolution, it just drops shadows and draw distance.
+    // Use the device hint on first launch only. Preserve explicit choices above.
     try {
-      if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) this.data.settings.quality = 'low';
+      if (navigator.deviceMemory === 4) this.data.settings.quality = 'balanced';
+      else if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) this.data.settings.quality = 'low';
       if (navigator.deviceMemory && navigator.deviceMemory <= 2) this.data.settings.quality = 'low';
     } catch { /* navigator hints unavailable */ }
     this.save();

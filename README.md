@@ -2,6 +2,8 @@
 
 This guide details how to build and import real **GLB/GLTF models** into the open-world game, ensure they integrate seamlessly with the collision and physics engines, and author custom city maps in `data/worlds/*.json`.
 
+For the 4 GB graphics preset, fleet benchmark, asset budgets and large-world import checks, see [optimizer.md](optimizer.md).
+
 ---
 
 ## 1. Pipeline Overview

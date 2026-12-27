@@ -186,6 +186,24 @@ export class BVHWorld {
     if (i >= 0) this._climbables.splice(i, 1);
   }
 
+  // Repeated indexOf/splice for thousands of proxies makes unloading a
+  // dense block quadratic. Keep array identities for callers with references.
+  removeChunk(roots, colliders, climbables) {
+    const removed = new Set(colliders);
+    for (const collider of removed) this._unindexAABB(collider);
+    const compact = array => {
+      let write = 0;
+      for (const value of array) if (!removed.has(value)) array[write++] = value;
+      array.length = write;
+    };
+    compact(this.aabbColliders);
+    for (const item of climbables) removed.add(item);
+    compact(this._climbables);
+    const meshes = new Set();
+    for (const root of roots) root.traverse(node => { if (node.isMesh) meshes.add(node); });
+    this.bvhMeshes = this.bvhMeshes.filter(entry => !meshes.has(entry.mesh));
+  }
+
   removeModel(model) {
     if (!model) return 0;
     const meshes = new Set();

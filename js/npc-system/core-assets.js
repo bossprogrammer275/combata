@@ -1,3 +1,4 @@
+import { CharacterTextures } from '../asset-budget.js';
 import { packedClip } from './packed-tracks.js';
 // Shared npc_core_001 asset loader. All live characters reuse this rig and clip cache.
 import * as THREE from 'three';
@@ -7,6 +8,7 @@ export const NPC_CORE_ID = 'npc_core_001';
 export const NPC_CORE_ROOT = './data/models/npc/npc_core_001/';
 export const NPC_CORE_TARGET_HEIGHT = 1.74;
 const loader = new FBXLoader();
+loader.textureLoader = new CharacterTextures(loader.manager);
 loader.setResourcePath(NPC_CORE_ROOT + 'textures/');
 let manifestPromise = null;
 let basePromise = null;
@@ -159,7 +161,7 @@ export function cloneNpcCoreModel(source) {
       mat.opacity = 1;
       mat.depthWrite = true;
       mat.depthTest = true;
-      if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.needsUpdate = true; mat.color?.setHex(0xffffff); }
+      if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.color?.setHex(0xffffff); }
       if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
       if (mat.emissive) { mat.emissive.setRGB(0.012, 0.010, 0.008); mat.emissiveIntensity = 0.12; }
       mat.needsUpdate = true;

@@ -1,7 +1,7 @@
 // AssetManager: centralized GLB/FBX loading with Web Worker prefetch,
 // geometry optimization, Draco/Meshopt support, and model caching.
 import * as THREE from 'three';
-import { GLTFLoader } from './lib/GLTFLoader.js';
+import { createModelLoader } from './asset-budget.js';
 import { FBXLoader } from './lib/FBXLoader.js';
 // One worker pool for the whole game. This module used to spawn its own pool
 // with its own cache, doubling workers and binary buffers on low-memory PCs.
@@ -14,7 +14,7 @@ const _prefetchQueue = [];
 let _prefetching = false;
 
 // ---------- GLTF / FBX loaders (reuse singletons) ----------
-const gltfLoader = new GLTFLoader();
+const gltfLoader = createModelLoader();
 const fbxLoader = new FBXLoader();
 
 // ---------- Draco / Meshopt decoder setup (lazy) ----------

@@ -13,7 +13,7 @@ export const NPC_PROFILES = Object.freeze({
 
 export const NPC_SYSTEM_CONFIG = Object.freeze({
   modelId: NPC_CORE_ID, defaultProfile: 'civilian',
-  population: Object.freeze({ maxActive: Object.freeze({ 'ultra-low': 1, low: 2, medium: 4, high: 6 }),
+  population: Object.freeze({ maxActive: Object.freeze({ 'ultra-low': 1, low: 2, balanced: 3, medium: 4, high: 6, ultra: 6 }),
     spawnRadius: 82, despawnRadius: 132, activeRadius: 96, spawnInterval: 5,
     minSpawnSeparation: 7, keepDeadSeconds: 7, maxSpawnAttempts: 24 }),
   physics: Object.freeze({ mass: 72, height: 1.74, radius: 0.32, stepHeight: 0.28, maxSlopeDegrees: 36,

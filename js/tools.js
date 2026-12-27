@@ -16,20 +16,23 @@ export class Tools {
     this._dragDist = 0;
 
     // --- Picture-in-picture 3D top-down view ---
-    this.pipSize = 512;
+    this.pipSize = game.graphicsProfile.shadows ? 512 : 320;
     this.pipCanvas = document.createElement('canvas');
     this.pipCanvas.width = this.pipSize;
     this.pipCanvas.height = this.pipSize;
     this.pipCanvas.style.cssText =
-      'position:fixed;right:20px;bottom:20px;z-index:43;' +
+      'position:fixed;right:20px;bottom:20px;z-index:43;width:512px;height:512px;' +
       'border:2px solid #c9a227;border-radius:10px;' +
       'box-shadow:0 0 40px rgba(0,0,0,.9);cursor:crosshair;background:#0a0e0a';
     this.pipCanvas.classList.add('hidden');
     document.body.appendChild(this.pipCanvas);
 
-    this.pipRenderer = new THREE.WebGLRenderer({ canvas: this.pipCanvas, antialias: true });
-    this.pipRenderer.setPixelRatio(window.devicePixelRatio);
-    this.pipRenderer.setClearColor(0x0a0e0a, 1);
+    // Copy a square from the main context before the main camera renders.
+    // A second WebGL context would upload its own copy of every visible asset.
+    this.pipContext = this.pipCanvas.getContext('2d', { alpha: false });
+    this._pipViewport = new THREE.Vector4();
+    this._pipScissor = new THREE.Vector4();
+    this._nextPipFrame = 0;
 
     this.pipCamera = new THREE.PerspectiveCamera(45, 1, 1, 1200);
     this.pipCamera.up.set(0, 0, -1);
@@ -124,7 +127,7 @@ export class Tools {
         const dy = e.clientY - this._dragLast.y;
         this._dragDist += Math.abs(dx) + Math.abs(dy);
         const halfH = this.alt * Math.tan(this.pipCamera.fov * Math.PI / 180 / 2);
-        const mpp = halfH * 2 / this.pipSize;
+        const mpp = halfH * 2 / rect.height;
         const B = this.game.world.bounds || 160;
         this._panTarget.x = Math.max(-B, Math.min(B, this._panTarget.x - dx * mpp));
         this._panTarget.z = Math.max(-B, Math.min(B, this._panTarget.z - dy * mpp));
@@ -154,6 +157,7 @@ export class Tools {
   open() {
     if (this.deviceOpen) return;
     this.deviceOpen = true;
+    this._nextPipFrame = 0;
     this.alt = 100;
     this._hoverPos = null;
     this._ring.visible = false;
@@ -185,10 +189,31 @@ export class Tools {
     if (!this.deviceOpen) return;
     const g = this.game;
     if (!g.player) return;
-    const savedFog = g.scene.fog;
-    g.scene.fog = null;
-    this.pipRenderer.render(g.scene, this.pipCamera);
-    g.scene.fog = savedFog;
+    const now = performance.now();
+    if (now < this._nextPipFrame) return;
+    this._nextPipFrame = now + 1000 / (this.pipSize < 512 ? 15 : 24);
+    const r = g.renderer, source = r.domElement;
+    const size = Math.min(source.width, source.height, this.pipSize);
+    const units = size / r.getPixelRatio();
+    const savedFog = g.scene.fog, autoShadow = r.shadowMap.autoUpdate;
+    const scissorTest = r.getScissorTest();
+    r.getViewport(this._pipViewport);
+    r.getScissor(this._pipScissor);
+    try {
+      g.scene.fog = null;
+      r.shadowMap.autoUpdate = false;
+      r.setViewport(0, 0, units, units);
+      r.setScissor(0, 0, units, units);
+      r.setScissorTest(true);
+      r.render(g.scene, this.pipCamera);
+      this.pipContext.drawImage(source, 0, source.height - size, size, size, 0, 0, this.pipSize, this.pipSize);
+    } finally {
+      r.setViewport(this._pipViewport);
+      r.setScissor(this._pipScissor);
+      r.setScissorTest(scissorTest);
+      r.shadowMap.autoUpdate = autoShadow;
+      g.scene.fog = savedFog;
+    }
   }
 
   launchMissile(worldPos) {
@@ -273,6 +298,8 @@ export class Tools {
       if (m.life <= 0 || k >= 1) {
         this._bigExplosion(m.target);
         g.scene.remove(m.mesh);
+        m.mesh.geometry.dispose();
+        m.mesh.material.dispose();
         this._missiles.splice(i, 1);
       }
     }
@@ -289,6 +316,8 @@ export class Tools {
       fb.mat.opacity = fb.startOp * (1 - progress);
       if (progress >= 1) {
         g.scene.remove(fb.mesh);
+        fb.mesh.geometry.dispose();
+        fb.mesh.material.dispose();
         this._fireballs.splice(i, 1);
       }
     }

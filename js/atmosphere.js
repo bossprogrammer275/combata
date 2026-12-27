@@ -265,6 +265,7 @@ export class Atmosphere {
       this.sun.shadow.normalBias = 0.02;
     }
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6a6c60, 1.0);
     this.scene.add(this.hemi);
@@ -342,7 +343,10 @@ export class Atmosphere {
 
     // Apply to scene
     const sunDist = 250;
-    this.sun.position.copy(this._sunDir).multiplyScalar(sunDist);
+    // Follow the camera even kilometres from the origin. Translate both
+    // ends of the directional light so its angle stays aligned with the sky.
+    if (cameraPos) this.sun.target.position.copy(cameraPos);
+    this.sun.position.copy(this._sunDir).multiplyScalar(sunDist).add(this.sun.target.position);
     this.sun.color.copy(this._sunColor);
     this.sun.intensity = this._sunIntensity;
     this.hemi.color.copy(this._hemiSky);

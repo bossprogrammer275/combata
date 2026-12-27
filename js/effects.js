@@ -38,6 +38,9 @@ export class Effects {
     };
     this.points = new THREE.Points(this.pGeo, pMat);
     this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.pGeo.setIndex(new THREE.BufferAttribute(new Uint16Array(maxP), 1));
+    this.pGeo.setDrawRange(0, 0);
     scene.add(this.points);
     this.parts = [];
     this._activeParticleIndices = [];
@@ -113,6 +116,8 @@ export class Effects {
     if (!p.alive) {
       p.activeSlot = this._activeParticleIndices.length;
       this._activeParticleIndices.push(index);
+      this.pGeo.index.setX(p.activeSlot, index);
+      this.pGeo.index.needsUpdate = true;
     }
     p.alive = true; p.pos.copy(pos); p.vel.copy(vel);
     p.life = life; p.maxLife = life;
@@ -239,6 +244,8 @@ export class Effects {
         const last = active.pop();
         if (activeIndex < active.length) {
           active[activeIndex] = last;
+          this.pGeo.index.setX(activeIndex, last);
+          this.pGeo.index.needsUpdate = true;
           this.parts[last].activeSlot = activeIndex;
         }
         this._particlesNeedUpload = true;
@@ -254,7 +261,9 @@ export class Effects {
       sz[i] = p.size * (0.5 + k * 0.5);
       this._particlesNeedUpload = true;
     }
-    if (this._particlesNeedUpload) {
+    this.points.visible = active.length > 0;
+    this.pGeo.setDrawRange(0, active.length);
+    if (this._particlesNeedUpload && active.length) {
       this.pGeo.attributes.position.needsUpdate = true;
       this.pGeo.attributes.color.needsUpdate = true;
       this.pGeo.attributes.size.needsUpdate = true;

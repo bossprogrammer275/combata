@@ -58,6 +58,8 @@ export async function loadAssetCalibration(assetUrl, options = {}) {
         if (options.logMissing) console.warn('[AssetCalibration] Sidecar unavailable:', url, error);
         return null;
       });
+    // Keep recently used metadata without pinning every visited district.
+    if (calibrationPromises.size >= 64) calibrationPromises.delete(calibrationPromises.keys().next().value);
     calibrationPromises.set(url, pending);
   }
   return pending;

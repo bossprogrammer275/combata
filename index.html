@@ -688,7 +688,7 @@
         <div class="set">
           <label>SENS <input type="range" id="sens" min="0.2" max="3" step="0.1" value="1"></label>
           <label>VOL <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
-          <label>GFX <select id="quality"><option value="ultra">Ultra</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="ultra-low">ULTRA LOW</option></select></label>
+          <label>GFX <select id="quality"><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">4 GB · 30 FPS target</option><option value="medium">Medium</option><option value="low">Low</option><option value="ultra-low">ULTRA LOW</option></select></label>
         </div>
       </div>
     </div>
@@ -830,13 +830,15 @@
           <label for="pause-quality"><span>GRAPHICS QUALITY</span></label>
           <select id="pause-quality">
             <option value="ultra">ULTRA</option><option value="high">HIGH</option>
+            <option value="balanced">4 GB · 30 FPS TARGET</option>
             <option value="medium">MEDIUM</option><option value="low">LOW</option>
             <option value="ultra-low">ULTRA LOW</option>
           </select>
         </div>
         <div class="pause-setting">
           <div class="pause-section-title">DISPLAY</div>
-          <div class="pause-card-copy">Graphics changes rebuild the world so terrain, lighting and asset budgets stay consistent.</div>
+          <div class="pause-card-copy">The 4 GB preset adjusts resolution and shadows to target 30 FPS. Changing graphics reloads the world.</div>
+          <div id="pause-frame-stats" class="pause-card-copy"></div>
         </div>
       </div>
       <div class="pause-footer">
@@ -899,7 +901,7 @@
   </div>
 </div>
 
-<script type="importmap">{"imports":{"three":"./js/lib/three.module.js","three-mesh-bvh":"./js/lib/three-mesh-bvh.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./js/lib/three.module.js","three-mesh-bvh":"./js/lib/three-mesh-bvh.module.js","three/addons/":"./node_modules/three-r160/examples/jsm/"}}</script>
 <script src="/socket.io/socket.io.js"></script>
 <script type="module" src="./js/main.js"></script>
 </body>

@@ -1,7 +1,7 @@
 // model-loader.js — central GLB/FBX loading with Web Worker prefetch,
 // Draco/Meshopt decoding, geometry optimization, and aggressive caching.
 import * as THREE from 'three';
-import { GLTFLoader } from './lib/GLTFLoader.js';
+import { createModelLoader } from './asset-budget.js';
 
 const REGISTRY_BASE = './data/models';
 const _cache = new Map();
@@ -39,7 +39,7 @@ function takeRawBuffer(url) {
 }
 
 // ---- GLTFLoader with Draco + Meshopt decoder registration ----
-const loader = new GLTFLoader();
+const loader = createModelLoader();
 let _decodersReady = false;
 
 async function ensureDecoders() {

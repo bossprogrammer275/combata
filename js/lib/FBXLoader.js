@@ -140,9 +140,15 @@ class FBXLoader extends Loader {
 
 		// console.log( fbxTree );
 
-		const textureLoader = new TextureLoader( this.manager ).setPath( this.resourcePath || path ).setCrossOrigin( this.crossOrigin );
+		const textureLoader = ( this.textureLoader || new TextureLoader( this.manager ) ).setPath( this.resourcePath || path ).setCrossOrigin( this.crossOrigin );
 
-		return new FBXTreeParser( textureLoader, this.manager ).parse( fbxTree );
+		// Parsing is synchronous. Do not pin the entire last input tree,
+		// including embedded PNG payloads, for the lifetime of the game.
+		try {
+			return new FBXTreeParser( textureLoader, this.manager ).parse( fbxTree );
+		} finally {
+			fbxTree = connections = sceneGraph = null;
+		}
 
 	}
 

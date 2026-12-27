@@ -1,3 +1,5 @@
+import { updateVehicleLod } from './vehicle-lod.js';
+import { configureAssets } from './asset-budget.js';
 import { cockpitRange } from './vehicle-cockpit.js';
 import { advancePlaying } from './frame-time.js';
 import {updateImpacts} from './impacts.js';
@@ -32,16 +34,15 @@ import { prefetchPersistent } from './model-loader.js';
 const currentScene = new URLSearchParams(location.search).get('scene') || 'test.json';
 const SCENE_URL = './data/worlds/' + currentScene;
 
-// Every profile renders at native resolution (scale 1.0). Quality tiers still
-// change shadows, draw distance, anisotropy and effects, but never the render
-// resolution: sub-1.0 scaling + CSS upscale was what made the game look soft
-// and "broken". The adaptive scaler may only shave 15% under sustained load.
+// Cap actual rasterized pixels, including DPR. Dynamic resolution operates
+// inside that budget so even a 4K desktop can use the low-memory settings.
 const GRAPHICS_PROFILES = Object.freeze({
-  'ultra-low': { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'aces', anisotropy: 1, adaptive: true },
-  low:         { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'aces', anisotropy: 2, adaptive: true },
-  medium:      { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 25.0, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
-  high:        { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.25, targetMs: 20.0, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
-  ultra:       { minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 16.7, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
+  'ultra-low': { maxPixels: 518400, minScale: 0.65, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'aces', anisotropy: 1, adaptive: true },
+  low:         { maxPixels: 1048576, minScale: 0.70, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'aces', anisotropy: 2, adaptive: true },
+  balanced:    { maxPixels: 1440000, minScale: 0.60, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 1000 / 30, shadows: true, shadowSize: 1024, shadowExtent: 64, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
+  medium:      { maxPixels: 1600000, minScale: 0.75, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 25.0, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
+  high:        { maxPixels: 2560000, minScale: 0.80, maxScale: 1.00, startScale: 1.00, maxDpr: 1.25, targetMs: 20.0, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
+  ultra:       { maxPixels: 3686400, minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 16.7, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
 });
 
 class Game {
@@ -73,10 +74,12 @@ class Game {
       }
     };
 
+    this.graphicsQuality = this.profile.data.settings.quality;
+    this.graphicsProfile = GRAPHICS_PROFILES[this.graphicsQuality] || GRAPHICS_PROFILES.medium;
     this.setupRenderer();
-    this.graphicsQuality = 'high';
-    this.graphicsProfile = GRAPHICS_PROFILES.high;
     this._frameTimeEMA = 1000 / 30;
+    this._frameHistory = new Float32Array(120);
+    this._frameCount = 0;
     this._resolutionSampleTime = 0;
     this._graphicsCapabilities = this.detectGraphicsCapabilities();
     this.hud = new HUD();
@@ -150,7 +153,9 @@ class Game {
       const activeUrls = [...activeKinds]
         .map(kind => CAR_MODELS[kind]?.url)
         .filter(Boolean);
-      if (activeUrls.length) void prefetchPersistent(activeUrls);
+      // Don't duplicate the immediate loader requests in a cache worker on
+      // memory-limited devices. Existing service worker caches still work.
+      if (activeUrls.length && navigator.deviceMemory > 4) void prefetchPersistent(activeUrls);
       return data;
     }).catch(() => null);
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -163,6 +168,7 @@ class Game {
     quality = this.resolveGraphicsQuality(quality);
     this.profile.data.settings.quality = quality;
     this.profile.save();
+    this.assetBudget = configureAssets(quality, this._graphicsCapabilities.deviceMemory);
     setLoad(0.25, 'LOADING CITY DATA…');
     let sceneData = null;
     try {
@@ -1536,6 +1542,15 @@ class Game {
       const input = document.getElementById(id);
       if (input) input.value = String(value);
     }
+    const stats = document.getElementById('pause-frame-stats');
+    if (stats && this._frameCount) {
+      // Sort a copy only when the player asks for settings.
+      const recent = this._frameHistory.slice(0, this._frameCount).sort();
+      const fps = 1000 * recent.length / recent.reduce((sum, ms) => sum + ms, 0);
+      const p95 = recent[Math.ceil(recent.length * 0.95) - 1];
+      const { width, height } = this.renderer.domElement;
+      stats.textContent = `${recent.length} recent frame${recent.length === 1 ? '' : 's'} · ${fps.toFixed(1)} FPS · 95th percentile ${p95.toFixed(1)} ms · ${width} × ${height}`;
+    }
     const sensOut = document.getElementById('pause-sens-value');
     const volOut = document.getElementById('pause-vol-value');
     if (sensOut) sensOut.textContent = Number(settings.sens ?? 1).toFixed(1) + '×';
@@ -1706,6 +1721,9 @@ class Game {
     const dt = Math.min(rawFrameDt, .05);
     this.applyRemoteControllerInput();
     if (this.vehicleSpawnMenuOpen) return;
+    if (this.state === 'playing' && rawFrameDt > 0 && !document.hidden) {
+      this._frameHistory[this._frameCount++ % this._frameHistory.length] = rawFrameDt * 1000;
+    }
     if(this.state!=='playing' && this.seatPicker?.car)this.seatPicker.update(this.vehicles,this.player,false);
     if (this.state === 'playing') advancePlaying(this, rawFrameDt);
     else if (this.state === 'menu') this.tickMenu(dt);
@@ -1717,8 +1735,8 @@ class Game {
     }
     // Simulation remains capped; graphics adaptation observes real elapsed frame time.
     this._updateDynamicResolution(rawFrameDt);
-    this.renderFrame(dt);
     this.tools.renderPip();
+    this.renderFrame(dt);
   }
 
   tickMenu(dt) {
@@ -1814,7 +1832,7 @@ class Game {
     }
 
     const streamingPosition = this.vehicles?.driver?.pos || this.player?.pos;
-    if (lastStep && streamingPosition) this.world.updateStreaming(
+    if (lastStep && streamingPosition && this.world._streamingConfig.enabled) this.world.updateStreaming(
       streamingPosition, this._rawFrameDt || dt,
     );
 
@@ -2189,14 +2207,14 @@ class Game {
       Math.min(profile.maxScale, this._adaptiveMinScale ?? profile.minScale),
       profile.maxScale,
     );
-    this.renderer.setPixelRatio(dpr);
-    const renderWidth = Math.max(1, Math.round(innerWidth * scale));
-    const renderHeight = Math.max(1, Math.round(innerHeight * scale));
-    this.renderer.setSize(renderWidth, renderHeight, false);
-    if (this.composer) {
-      this.composer.setPixelRatio(dpr);
-      this.composer.setSize(renderWidth, renderHeight);
-    }
+    const pixels = Math.max(1, innerWidth * innerHeight * dpr * dpr);
+    const factor = Math.min(1, Math.sqrt(profile.maxPixels / pixels)) * scale;
+    const renderWidth = Math.max(1, Math.floor(innerWidth * factor));
+    const renderHeight = Math.max(1, Math.floor(innerHeight * factor));
+    // One allocation per change. Setting DPR separately first resizes the old
+    // drawing buffer, which can briefly allocate two full sets of targets.
+    this.renderer.setDrawingBufferSize(renderWidth, renderHeight, dpr);
+    if (this.composer) this.composer.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     if (this.camera) {
@@ -2226,16 +2244,22 @@ class Game {
         import('three/addons/postprocessing/SMAAPass.js'),
       ]);
 
-      const width = Math.max(1, Math.round(innerWidth * this.renderScale));
-      const height = Math.max(1, Math.round(innerHeight * this.renderScale));
-      const dpr = Math.min(window.devicePixelRatio || 1, this.graphicsProfile.maxDpr);
+      const { width, height } = this.renderer.domElement;
       composer = new EffectComposer(this.renderer);
-      composer.setPixelRatio(dpr);
+      // Pass exact backing pixels to every pass, including after resize.
+      composer.setPixelRatio(1);
       composer.setSize(width, height);
       composer.addPass(new RenderPass(this.scene, this.camera));
 
-      gtao = new GTAOPass(this.scene, this.camera, width, height);
-      gtao.output = GTAOPass.OUTPUT.Denoise;
+      // Ambient occlusion is a soft shading term. Keep its normal, depth
+      // and denoise buffers smaller than the full-resolution color pass.
+      class ScaledAO extends GTAOPass {
+        setSize(w, h) {
+          super.setSize(Math.max(1, Math.ceil(w * 0.67)), Math.max(1, Math.ceil(h * 0.67)));
+        }
+      }
+      gtao = new ScaledAO(this.scene, this.camera, width, height);
+      gtao.output = GTAOPass.OUTPUT.Default;
       gtao.blendIntensity = 0.78;
       composer.addPass(gtao);
 
@@ -2246,7 +2270,7 @@ class Game {
         0.32,
         0.92,
       ));
-      composer.addPass(new SMAAPass(width * dpr, height * dpr));
+      composer.addPass(new SMAAPass(width, height));
       composer.addPass(new OutputPass());
 
       this.composer = composer;
@@ -2268,35 +2292,48 @@ class Game {
   }
 
   renderFrame(dt = 0) {
+    if (this.vehicles) updateVehicleLod(this.vehicles, this.camera, this.graphicsQuality);
+    // Reuse the near-field shadow map between refreshes. Vehicle and
+    // character animation still advance on every gameplay frame.
+    const shadow = this.world?.sun?.shadow;
+    if (this.graphicsQuality === 'balanced' && shadow && this.world.sun.castShadow) {
+      this._shadowElapsed = (this._shadowElapsed || 0) + dt;
+      if (!shadow.map || this._shadowElapsed >= 1 / 15) {
+        shadow.needsUpdate = true;
+        this._shadowElapsed = 0;
+      }
+    }
     if (this.composer) this.composer.render(Math.min(Math.max(Number(dt) || 0, 0), 0.1));
     else this.renderer.render(this.scene, this.camera);
   }
 
   _updateDynamicResolution(frameDt) {
     const profile = this.graphicsProfile;
-    if (!profile?.adaptive || this.state === 'boot') return;
+    if (!profile?.adaptive || this.state !== 'playing') return;
     // Do not use the simulation's 50 ms clamp. A 1 FPS frame must register as 1000 ms.
     const elapsed = Math.min(Math.max(Number(frameDt) || 0, 0), 1.5);
     if (elapsed <= 0 || document.hidden) return;
-    // A frame over 500 ms is a load hitch or a background tab, not steady load.
-    if (elapsed > 0.5) { this._resolutionSampleTime = 0; return; }
+    // Ignore one isolated load hitch, but react to repeated stalls.
+    this._stallFrames = elapsed > 0.5 ? (this._stallFrames || 0) + 1 : 0;
+    if (this._stallFrames === 1) return;
     const frameMs = elapsed * 1000;
     this._frameTimeEMA += (frameMs - this._frameTimeEMA) * 0.12;
     this._resolutionSampleTime += elapsed;
     this._updateAdaptiveShadowFallback(elapsed, profile);
-    if (this._resolutionSampleTime < 1.0) return;
+    const balanced = this.graphicsQuality === 'balanced';
+    if (this._resolutionSampleTime < (balanced ? 0.5 : 1)) return;
     this._resolutionSampleTime = 0;
-    const slow = this._frameTimeEMA > profile.targetMs * 1.15;
+    const slow = this._frameTimeEMA > profile.targetMs * (balanced ? 1.03 : 1.15);
     const fast = this._frameTimeEMA < profile.targetMs * 0.8;
     // Require sustained overload/recovery before touching resolution. A single
     // bad second (streaming a chunk, a grenade) must not change the image.
     this._slowWindows = slow ? (this._slowWindows || 0) + 1 : 0;
     this._fastWindows = fast ? (this._fastWindows || 0) + 1 : 0;
     let nextScale = this.renderScale;
-    if (this._slowWindows >= 2) { nextScale -= 0.05; this._slowWindows = 0; }
+    if (this._slowWindows >= 2) { nextScale -= balanced && this._frameTimeEMA > 45 ? 0.10 : 0.05; this._slowWindows = 0; }
     else if (this._fastWindows >= 5) { nextScale += 0.025; this._fastWindows = 0; }
-    const minScale = Math.max(0.85, Math.min(profile.maxScale, this._adaptiveMinScale ?? profile.minScale));
-    nextScale = THREE.MathUtils.clamp(nextScale, minScale, profile.maxScale);
+    const minScale = this._adaptiveMinScale ?? profile.minScale;
+    nextScale = THREE.MathUtils.clamp(Math.round(nextScale * 1000) / 1000, minScale, profile.maxScale);
     if (Math.abs(nextScale - this.renderScale) >= 0.02) {
       this.renderScale = nextScale;
       this._applyRenderSize();
@@ -2331,20 +2368,21 @@ class Game {
   _updateAdaptiveShadowFallback(elapsed, profile) {
     const memoryLimited = (this._graphicsCapabilities?.deviceMemory || 0) > 0
       && this._graphicsCapabilities.deviceMemory <= 4;
-    const lowEnd = !!this._graphicsCapabilities?.legacyGpu || memoryLimited;
+    const balanced = this.graphicsQuality === 'balanced';
+    const lowEnd = balanced || !!this._graphicsCapabilities?.legacyGpu || memoryLimited;
     if (!lowEnd || !profile?.shadows || this.state !== 'playing') {
       this._shadowOverloadTime = 0;
       this._shadowRecoveryTime = 0;
       return;
     }
     if (!this._shadowFallbackActive) {
-      if (this._frameTimeEMA > Math.max(40, profile.targetMs * 1.6)) {
+      if (this._frameTimeEMA > (balanced ? 36 : Math.max(40, profile.targetMs * 1.6))) {
         this._shadowOverloadTime = (this._shadowOverloadTime || 0) + elapsed;
         if (this._shadowOverloadTime >= 1.25) this._setShadowFallback(true);
       } else this._shadowOverloadTime = 0;
       return;
     }
-    if (this._frameTimeEMA < profile.targetMs * 1.12) {
+    if (this._frameTimeEMA < profile.targetMs * (balanced ? 0.75 : 1.12)) {
       this._shadowRecoveryTime = (this._shadowRecoveryTime || 0) + elapsed;
       if (this._shadowRecoveryTime >= 8) this._setShadowFallback(false);
     } else this._shadowRecoveryTime = 0;
@@ -2353,9 +2391,9 @@ class Game {
   setupRenderer() {
     this.renderScale = 1;
     this.renderer = new THREE.WebGLRenderer({
-      // MSAA removes the hard, aliased silhouettes of the old renderer.
-      // Adaptive resolution is used to control its cost on weaker GPUs.
-      antialias: true,
+      // MSAA is a context attribute. Ultra has its own SMAA pass.
+      antialias: ['medium', 'high'].includes(this.graphicsQuality)
+        && !(navigator.deviceMemory > 0 && navigator.deviceMemory <= 4),
       powerPreference: 'high-performance',
       depth: true,
       stencil: false,
@@ -2363,8 +2401,7 @@ class Game {
       alpha: false,
     });
     this.renderer.localClippingEnabled = true;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
-    this.renderer.setSize(innerWidth, innerHeight, false);
+    this._applyRenderSize();
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -2397,7 +2434,8 @@ class Game {
     const profile = constrainedHigh
       ? {
           ...baseProfile,
-          minScale: 0.85,
+          minScale: 0.75,
+          maxPixels: 1920000,
           maxScale: 1.00,
           startScale: 1.00,
           maxDpr: 1.0,
@@ -2410,7 +2448,7 @@ class Game {
     this.graphicsQuality = q;
     this.graphicsProfile = profile;
     // Keep selected visual quality; legacy/4 GB devices can scale down on measured overload.
-    this._adaptiveMinScale = q === 'medium' && (legacyGpu || memoryLimited) ? 0.85 : profile.minScale;
+    this._adaptiveMinScale = profile.minScale;
     this._shadowFallbackActive = false;
     this._shadowOverloadTime = 0;
     this._shadowRecoveryTime = 0;
@@ -2443,6 +2481,8 @@ class Game {
 
     if (this.world?.sun) {
       this.world.sun.castShadow = profile.shadows;
+      this.world.sun.shadow.autoUpdate = q !== 'balanced';
+      this.world.sun.shadow.needsUpdate = true;
       if (profile.shadows) {
         this.world.sun.shadow.mapSize.setScalar(profile.shadowSize);
         Object.assign(this.world.sun.shadow.camera, {
@@ -2475,12 +2515,14 @@ class Game {
     this._applyRenderSize();
     window.__graphics = {
       quality: q,
+      targetMs: profile.targetMs,
       performanceProfile: constrainedHigh ? 'legacy-gpu-balanced-high' : q,
       capabilities: this._graphicsCapabilities,
       renderScale: this.renderScale,
       adaptiveMinScale: this._adaptiveMinScale,
       frameTimeMs: this._frameTimeEMA,
       shadowFallback: !!this._shadowFallbackActive,
+      assetBudget: this.assetBudget,
       rendererInfo: this.renderer.info,
       postProcessing: this.composer ? 'GTAO + restrained bloom + SMAA' : 'direct renderer',
     };
