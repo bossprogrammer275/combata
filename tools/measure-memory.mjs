@@ -80,7 +80,20 @@ for (const quality of process.argv.length > 2 ? process.argv.slice(2) : ['balanc
             g.renderer.render(g.scene, camera);
           }
         }
+        // The worker starts when a vehicle first crosses the threshold.
+        // Measure after it settles, not partway through model preparation.
         g.renderFrame(1 / 60);
+        const start = performance.now();
+        while (cars.some(c => c.distant && c.lodParts?.some(({level}) => level.pending))) {
+          if (performance.now() - start > 30000) throw Error('Distant vehicle preparation timed out');
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        // Count the entire frame including shadow, refraction and post passes.
+        const info = g.renderer.info;
+        info.autoReset = false;
+        info.reset();
+        g.renderFrame(1 / 30);
+        info.autoReset = true;
         g.renderer.getContext().finish();
         const images = new Set();
         let bytes = 0;
@@ -112,6 +125,9 @@ for (const quality of process.argv.length > 2 ? process.argv.slice(2) : ['balanc
       const timing = await page.evaluate(async count => {
         const g = window.__game;
         const samples = [];
+        const info = g.renderer.info;
+        info.autoReset = false;
+        let draws = 0, triangles = 0;
         const next = () => new Promise(resolve => requestAnimationFrame(resolve));
         // Keep every vehicle in the same group shot. Exercise adaptation,
         // then measure delivered frame intervals including presentation.
@@ -121,8 +137,13 @@ for (const quality of process.argv.length > 2 ? process.argv.slice(2) : ['balanc
           const dt = (now - last) / 1000;
           last = now;
           g._updateDynamicResolution(dt);
+          info.reset();
           g.renderFrame(dt);
-          if (i >= 0) samples.push(dt * 1000);
+          if (i >= 0) {
+            samples.push(dt * 1000);
+            draws += info.render.calls;
+            triangles += info.render.triangles;
+          }
         }
         samples.sort((a, b) => a - b);
         const percentile = p => Math.round(samples[Math.ceil(samples.length * p) - 1] * 10) / 10;
@@ -131,7 +152,8 @@ for (const quality of process.argv.length > 2 ? process.argv.slice(2) : ['balanc
           fps: Math.round(10000 * samples.length / samples.reduce((a,b) => a+b, 0)) / 10,
           medianMs: percentile(0.5), p95Ms: percentile(0.95),
           size: [g.renderer.domElement.width, g.renderer.domElement.height],
-          shadowFallback: g._shadowFallbackActive,
+          shadowFallback: g._shadowFallbackActive, postProcessing: window.__graphics.postProcessing,
+          meanDrawCalls: Math.round(draws / count), meanTriangles: Math.round(triangles / count),
         };
       }, frames);
       console.log(JSON.stringify({ scene, quality, timing }));

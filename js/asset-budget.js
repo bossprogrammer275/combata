@@ -1,15 +1,16 @@
 // A quality change reloads the game. Leave editors and calibration tools at
 // source resolution unless the gameplay entry point explicitly opts in.
-import { Cache, ImageBitmapLoader, Texture, TextureLoader } from 'three';
+import { Cache, ImageBitmapLoader, ImageLoader, Texture, TextureLoader } from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { setGlassRefraction } from './render-budget.js';
 
 const presets = {
-  'ultra-low': { edge: 256, character: 512, dense: 128, jobs: 2 },
-  low:         { edge: 512, character: 768, dense: 256, jobs: 2 },
-  balanced:    { edge: 768, character: 1024, dense: 320, jobs: 2 },
-  medium:      { edge: 768, character: 1024, dense: 384, jobs: 3 },
-  high:        { edge: 1024, character: 1536, dense: 512, jobs: 4 },
-  ultra:       { edge: 2048, character: 2048, dense: 1024, jobs: 6 },
+  'ultra-low': { edge: 256, character: 512, dense: 128, denseColor: 192, jobs: 2 },
+  low:         { edge: 512, character: 768, dense: 256, denseColor: 320, jobs: 2 },
+  balanced:    { edge: 768, character: 1024, dense: 320, denseColor: 448, jobs: 2 },
+  medium:      { edge: 768, character: 1024, dense: 384, denseColor: 512, jobs: 3 },
+  high:        { edge: 1024, character: 1536, dense: 512, denseColor: 768, jobs: 4 },
+  ultra:       { edge: 2048, character: 2048, dense: 1024, denseColor: 2048, jobs: 6 },
 };
 
 let budget;
@@ -21,6 +22,7 @@ export function configureAssets(quality, memoryGB) {
     budget.refraction = false;
     budget.character = Math.min(profile.character, 1024);
     budget.dense = Math.min(profile.dense, 384);
+    budget.denseColor = Math.min(profile.denseColor, 512);
   }
   return budget;
 }
@@ -58,49 +60,65 @@ async function resize(bitmap, edge) {
   }
 }
 
-function loadBitmap(loader, url, edge, onLoad, onError) {
-  pending.push(async () => {
-    try {
-      const original = await loader.loadAsync(url);
-      onLoad(await resize(original, edge));
-    } catch (error) {
-      onError?.(error);
-    }
+function loadImage(loader, url) {
+  return new ImageLoader(loader.manager)
+    .setPath(loader.path).setCrossOrigin(loader.crossOrigin).loadAsync(url);
+}
+
+function loadBitmap(loader, url, edge) {
+  return new Promise((resolve, reject) => {
+    pending.push(() => loader.loadAsync(url)
+      .then(bitmap => resize(bitmap, edge))
+      // GLTFLoader silently replaces a rejected texture with null. Keep the
+      // same URL alive for an ordinary image decode before reporting failure.
+      .catch(() => loadImage(loader, url))
+      .then(resolve, reject));
+    drain();
   });
-  drain();
+}
+
+function bitmapLoader(loader, edge) {
+  return {
+    isImageBitmapLoader: true,
+    load(url, onLoad, progress, onError) {
+      loadBitmap(loader, url, edge).then(onLoad, onError);
+    },
+  };
 }
 
 export function createModelLoader() {
   return new GLTFLoader().register(parser => {
     const loader = parser.textureLoader;
+    let colorLoader;
+    const colors = new Set();
     if (budget && loader.isImageBitmapLoader && !Cache.enabled) {
       // Keep glTF sampler, UV, color space and source sharing in GLTFLoader.
       // Only intercept ordinary bitmaps, never compressed texture decoders.
-      const edge = parser.json.images?.length >= 16 ? budget.dense : budget.edge;
-      parser.textureLoader = {
-        isImageBitmapLoader: true,
-        load(url, onLoad, progress, onError) {
-          loadBitmap(loader, url, edge, onLoad, onError);
-        },
-      };
+      const dense = parser.json.images?.length >= 16;
+      parser.textureLoader = bitmapLoader(loader, dense ? budget.dense : budget.edge);
+      if (dense) {
+        // Prioritize lettering, badges and alpha cutouts. Select by source
+        // so sharing a map with another slot cannot lower its resolution.
+        for (const material of parser.json.materials || []) {
+          const map = material.pbrMetallicRoughness?.baseColorTexture;
+          const source = parser.json.textures?.[map?.index]?.source;
+          if (source !== undefined) colors.add(source);
+        }
+        colorLoader = bitmapLoader(loader, budget.denseColor);
+      }
     }
     return {
       name: 'GameTextureBudget',
+      loadTexture(index) {
+        if (!colorLoader) return null;
+        const source = parser.json.textures[index].source;
+        if (!colors.has(source)) return null;
+        const uri = parser.json.images[source].uri;
+        if (uri && loader.manager.getHandler(uri)) return null;
+        return parser.loadTextureImage(index, source, colorLoader);
+      },
       afterRoot({ scene }) {
-        if (!budget || budget.refraction) return;
-        // A single refractive windshield triggers another opaque scene pass.
-        // Keep tint and reflections with alpha glass on constrained profiles.
-        scene.traverse(node => {
-          if (!node.isMesh) return;
-          for (const mat of [].concat(node.material)) {
-            if (!(mat?.transmission > 0)) continue;
-            mat.opacity = Math.min(mat.opacity, 1 - mat.transmission * 0.8);
-            mat.transmission = 0;
-            mat.transparent = true;
-            mat.depthWrite = false;
-            mat.forceSinglePass = true;
-          }
-        });
+        if (budget && !budget.refraction) setGlassRefraction(scene, false);
       },
     };
   });
@@ -109,23 +127,40 @@ export function createModelLoader() {
 // FBX and wardrobe textures normally rely on WebGL's Y flip. ImageBitmap
 // ignores that unpack flag, so flip at decode time instead.
 export class CharacterTextures extends TextureLoader {
+  // FBXLoader returns its scene as soon as it has started loading images.
+  // Wait for this loader's decodes only, independent of world streaming.
+  jobs = new Map();
+
+  ready() {
+    return Promise.allSettled(this.jobs.values());
+  }
+
   load(url, onLoad, progress, onError) {
-    if (!budget || typeof createImageBitmap !== 'function' || Cache.enabled) {
-      return super.load(url, onLoad, progress, onError);
-    }
     const texture = new Texture();
-    const loader = new ImageBitmapLoader(this.manager)
-      .setPath(this.path).setCrossOrigin(this.crossOrigin)
-      .setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' });
-    const release = () => { if (url.startsWith('blob:')) URL.revokeObjectURL(url); };
-    loadBitmap(loader, url, budget.character, image => {
-      release();
+    const key = (this.path || '') + url;
+    let job = this.jobs.get(key);
+    if (!job) {
+      if (!budget || typeof createImageBitmap !== 'function' || Cache.enabled) {
+        job = loadImage(this, url);
+      } else {
+        const loader = new ImageBitmapLoader(this.manager)
+          .setPath(this.path).setCrossOrigin(this.crossOrigin)
+          .setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' });
+        job = loadBitmap(loader, url, budget.character);
+      }
+      // A single embedded FBX image can be referenced by multiple materials.
+      job = job.finally(() => {
+        this.jobs.delete(key);
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      this.jobs.set(key, job);
+    }
+    job.then(image => {
       texture.image = image;
-      texture.flipY = false;
+      texture.flipY = typeof ImageBitmap === 'undefined' || !(image instanceof ImageBitmap);
       texture.needsUpdate = true;
       onLoad?.(texture);
     }, error => {
-      release();
       if (onError) onError(error);
       else console.warn('Character texture failed to load', error);
     });

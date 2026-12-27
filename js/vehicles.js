@@ -1,3 +1,4 @@
+import { setGlassRefraction } from './render-budget.js';
 import { prepareVehicleLod } from './vehicle-lod.js';
 import { cockpitSkin } from './wardrobe.js';
 import {walkBus,aisleCamera} from './bus.js';
@@ -2480,6 +2481,8 @@ export class VehicleSystem {
       paintCar(clone,kind,style);
       v.interiorCamera = resolveCockpitCameraProfile(v.baseInteriorCamera, this._cockpitProfiles[CAR_MODELS[kind]?.url || kind]);
       prepareVehicleLod(v);
+      const reduceGlass = this.scene.userData?.reduceGlass;
+      if (reduceGlass !== undefined) setGlassRefraction(root, !reduceGlass);
       this.vehicles.push(v);
       if (this.physicsDebugEnabled) this._ensurePhysicsDebugVehicle(v);
       this._addParkedCollider(v);

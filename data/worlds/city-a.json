@@ -1092,6 +1092,7 @@
     },
     {
       "url": "./data/models/assets/ilorin_innovation_hub.glb",
+      "batchStatic": true,
       "x": -46,
       "z": -147,
       "ry": 0,

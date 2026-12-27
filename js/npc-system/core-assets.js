@@ -96,6 +96,9 @@ export async function loadNpcCoreBase() {
       const candidate = manifest.baseRig?.candidateFile || (NPC_CORE_ROOT + 'animations/Idle.fbx');
       const url = './' + String(candidate).replace(/^\.\//, '').replace(/^\//, '');
       const model = await loadFbx(url);
+      // FBX parsing finishes before its texture requests. Let the shared
+      // rig's maps settle before the first character can be cloned or drawn.
+      await loader.textureLoader.ready();
       model.updateMatrixWorld(true);
       const report = inspectRig(model);
       const bounds = new THREE.Box3().setFromObject(model);
@@ -145,13 +148,19 @@ export function cloneNpcCoreModel(source) {
     const skeleton = new THREE.Skeleton(bones, original.skeleton.boneInverses.map((matrix) => matrix.clone()));
     mesh.bind(skeleton, original.bindMatrix.clone());
     mesh.bindMode = original.bindMode;
-    mesh.frustumCulled = false;
+    // The bind-pose box of a shoe or hand is unsafe during animation.
+    // Give all eight parts the same generous whole-rig envelope, in local
+    // space, so an offscreen NPC costs no skinning draws in that camera.
+    // Leave room for root motion during climbs, falls and seat transitions.
+    mesh.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3(0, NPC_CORE_TARGET_HEIGHT / 2, 0), NPC_CORE_TARGET_HEIGHT * 3,
+    ).applyMatrix4(mesh.matrixWorld.clone().invert());
   }
   clone.traverse((node) => {
     if (!node.isMesh && !node.isSkinnedMesh) return;
     node.castShadow = true;
     node.receiveShadow = false;
-    node.frustumCulled = false;
+    node.frustumCulled = true;
     const sourceMats = Array.isArray(node.material) ? node.material : [node.material];
     const mats = sourceMats.map((sourceMat) => {
       if (!sourceMat) return sourceMat;

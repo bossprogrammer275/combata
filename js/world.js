@@ -1,7 +1,19 @@
+import { batchStaticDetails } from './static-batches.js';
+import { setGlassRefraction } from './render-budget.js';
 import {addLadder,registerProp} from './prop-actions.js';
 // World — GLB-only city with authored roads.
 import * as THREE from 'three';
 import { validateTraversalPath, capsuleIntersectsAabb } from './traversal-physics.js';
+
+// Ultra Low skips the texture canvases but still needs enough contrast
+// to distinguish pavement, traffic paint and curbs at a distance.
+const basicColors = {
+  road: 0x51545a, walk: 0xb6b3ad, curb: 0x93948e, 'street-base-subgrade': 0x656565,
+  'lane-center-mark': 0xd7bd62, 'lane-white-mark': 0xd8d9d4, 'crosswalk-mark': 0xe4e4dc,
+  'district-plot-grass': 0x798760, 'district-plot-laterite': 0xa67a60,
+  foliage: 0x3f6b34, trunk: 0x604831, wood: 0x806448, crate: 0x93724e, sand: 0xc8b484,
+  water: 0x437e94, ocean: 0x437e94, metal: 0x747679, roof: 0x6b615c,
+};
 
 // Capture and release the same records. Doors and traversal entries retain
 // meshes even after their group is detached from the scene.
@@ -189,7 +201,8 @@ export class World {
   // ===== MATERIALS =====
   _mat(key, make) {
     if (!this._mats) this._mats = {};
-    if (!this._mats[key]) this._mats[key] = this._quality === 'ultra-low' ? new THREE.MeshBasicMaterial({ color: 0x888888 }) : make();
+    if (!this._mats[key]) this._mats[key] = this._quality === 'ultra-low'
+      ? new THREE.MeshBasicMaterial({ color: basicColors[key] ?? 0x888888 }) : make();
     return this._mats[key];
   }
   mConcrete(tint) { return this._mat('concrete' + (tint || ''), () => new THREE.MeshStandardMaterial({ map: TEX.makeConcreteTexture(512, tint || [150, 148, 145]), roughness: .95, metalness: 0 })); }
@@ -1044,12 +1057,15 @@ export class World {
         yaw: sd.startPoint.yaw != null ? sd.startPoint.yaw : Math.PI,
       };
     }
-    if (sd.roads) await this._buildAuthoredRoads(sd.roads);
+    // Decide before generating the roads. If the imported bridge is
+    // unavailable its authored centreline still needs a deck and guardrails.
+    const bridgeKit = sd.bridgeAssemblies?.length ? await this._loadBridgeKit() : null;
+    if (sd.roads) await this._buildAuthoredRoads(sd.roads, bridgeKit);
     if (sd.testWorld) this._buildTestWorld(sd.testWorld);
     if (sd.districtPlots?.length) this._buildDistrictPlots(sd.districtPlots);
     if (sd.roadModules?.length) await this._spawnRoadModules(sd.roadModules);
     if (sd.sidewalkModules?.length) await this._spawnSidewalkModules(sd.sidewalkModules);
-    if (sd.bridgeAssemblies?.length) await this._spawnBridgeAssemblies(sd.bridgeAssemblies);
+    if (bridgeKit?.size) await this._spawnBridgeAssemblies(sd.bridgeAssemblies);
     if (sd.waterways?.length) this._buildWaterways(sd.waterways);
     if (sd.spawns) for (const sp of sd.spawns) this.spawnPoints.push(new THREE.Vector3(sp[0], 0, sp[1]));
     if (sd.cover) for (const c of sd.cover) this.coverPoints.push(new THREE.Vector3(c[0], 0, c[1]));
@@ -1302,6 +1318,7 @@ export class World {
 
     this._totalPlacements = assets.length;
     const size = this._streamingConfig.chunkSize;
+    const oversized = size * Math.SQRT1_2 > this._streamingConfig.initialRadius;
     for (const asset of assets) {
       const x = Number(asset.x) || 0;
       const z = Number(asset.z) || 0;
@@ -1317,6 +1334,15 @@ export class World {
           items: null, physicsBatch: null,
         };
         this._streamingChunks.set(key, chunk);
+      }
+      // In oversized cells even a placement across the street can be farther
+      // than the load radius from its cell centre. Index occupied bounds once.
+      if (oversized) {
+        const bounds = chunk.placementBounds ??= { minX: x, minZ: z, maxX: x, maxZ: z };
+        bounds.minX = Math.min(bounds.minX, x);
+        bounds.minZ = Math.min(bounds.minZ, z);
+        bounds.maxX = Math.max(bounds.maxX, x);
+        bounds.maxZ = Math.max(bounds.maxZ, z);
       }
       chunk.assets.push(asset);
     }
@@ -1357,6 +1383,13 @@ export class World {
     // Large authored cells may have a half-diagonal beyond the load radius.
     if (position.x >= chunk.minX && position.x < chunk.maxX
       && position.z >= chunk.minZ && position.z < chunk.maxZ) return 0;
+    const bounds = chunk.placementBounds;
+    if (bounds) {
+      return Math.hypot(
+        Math.max(0, bounds.minX - position.x, position.x - bounds.maxX),
+        Math.max(0, bounds.minZ - position.z, position.z - bounds.maxZ),
+      );
+    }
     const centerX = (chunk.minX + chunk.maxX) * 0.5;
     const centerZ = (chunk.minZ + chunk.maxZ) * 0.5;
     return Math.hypot(centerX - position.x, centerZ - position.z);
@@ -1518,6 +1551,8 @@ export class World {
     // Road geometry is copied from the source GLB for Rapier, so release those
     // copies separately. GLB source geometry/materials are released by refcount.
     for (const surface of items.roadPhysicsMeshes || []) surface.geometry?.dispose();
+    for (const geometry of chunk.batchGeometries || []) geometry.dispose();
+    chunk.batchGeometries = null;
     this._releaseStreamingAssetRefs(chunk);
 
     chunk.roots = [];
@@ -1786,6 +1821,8 @@ export class World {
       // door, interior and building registries consume the same x/z values.
       a = { ...a, x: a.x + anchorOffset.x, z: a.z + anchorOffset.z };
       model.position.set(a.x, yOffset, a.z);
+      const reduceGlass = this.scene.userData?.reduceGlass;
+      if (reduceGlass !== undefined) setGlassRefraction(model, !reduceGlass);
       this.group.add(model);
       if (streamChunk) streamChunk.roots.push(model);
       const worldKitInstance = {
@@ -2375,6 +2412,10 @@ export class World {
       }
 
       if (!movable) registerProp(this,model,a.url);
+      if (a.building && a.batchStatic === true) {
+        const geometries = batchStaticDetails(model);
+        if (streamChunk) (streamChunk.batchGeometries ??= []).push(...geometries);
+      }
       console.log('[World] Spawned GLB asset:', assetName, a.climbable ? '(climbable)' : '', a.building ? '(building)' : '');
     } catch (e) {
       console.warn('[World] Failed to load GLB asset:', a.url, e);
@@ -2896,7 +2937,11 @@ export class World {
         default: return this.mConcrete();
       }
     };
-    if (this._quality === 'ultra-low') this._mats[key] = new THREE.MeshBasicMaterial({ color: 0x888888 });
+    if (this._quality === 'ultra-low') {
+      const color = c ? new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace)
+        : basicColors[m] ?? 0x888888;
+      this._mats[key] = new THREE.MeshBasicMaterial({ color });
+    }
     else this._mats[key] = mk();
     return this._mats[key];
   }
@@ -3636,7 +3681,7 @@ export class World {
     this._roadPackGeometryBuckets.clear();
   }
 
-  async _buildAuthoredRoads(roads) {
+  async _buildAuthoredRoads(roads, bridgeKit = null) {
     const needsRoadPack = roads.some(road =>
       !road.surface || ['road-pack', 'asphalt'].includes(String(road.surface).toLowerCase())
     );
@@ -3686,9 +3731,13 @@ export class World {
       }));
       const smoothed = rd.smooth !== false ? smoothPts(raw, 6) : raw;
       const requestedSurface = String(rd.surface || 'road-pack').toLowerCase();
-      const surface = requestedSurface === 'asphalt' && roadPack ? 'road-pack'
-        : !rd.surface && roadPack ? 'road-pack' : requestedSurface;
-      const flyover = !!(rd.flyover || rd.bridge) || surface === 'modular-bridge' || surface === 'imported-street-road';
+      const usePack = requestedSurface === 'road-pack' || requestedSurface === 'asphalt';
+      const bridge = requestedSurface === 'modular-bridge';
+      // The kit paths suppress the ribbon, including its tyre-contact
+      // triangles. Only suppress it when there is a kit to replace it.
+      const surface = usePack ? (roadPack?.size ? 'road-pack' : 'asphalt')
+        : bridge && !bridgeKit?.size ? 'asphalt' : requestedSurface;
+      const flyover = !!(rd.flyover || rd.bridge) || bridge || surface === 'imported-street-road';
       const streetBase = flyover || rd.streetBase === false ? null
         : rd.streetBase && typeof rd.streetBase === 'object' ? { ...rd.streetBase } : {};
       chains.push({
@@ -3699,7 +3748,6 @@ export class World {
         flyover,
         keepEnds: !!rd.keepEnds,
         streetBase,
-        stopLine: rd.stopLine === true,
         stopLine: rd.stopLine === true,
       });
     }
@@ -4254,7 +4302,7 @@ export class World {
     })().catch(error => {
       this._bridgeKitPromise = null;
       this._bridgeKitError = String(error?.stack || error);
-      console.error('[WorldKit] Bridge component kit unavailable:', error);
+      console.warn('[WorldKit] Bridge kit unavailable. Using authored road decks.', error);
       return null;
     });
     return this._bridgeKitPromise;
@@ -5179,6 +5227,9 @@ export class World {
     // while being hundreds of metres from the actual segment).
     if (tRaw < -0.01 || tRaw > 1.01) return 0;
     const t = Math.max(0, Math.min(1, tRaw));
+    // Use the same grade-separation tolerance as the junction builder.
+    // An overhead flyover must not trim away an access road beneath it.
+    if (Math.abs((p.y || 0) - THREE.MathUtils.lerp(a.y || 0, b.y || 0, t)) > 1.25) return 0;
     const px = p.x - (a.x + abx * t), pz = p.z - (a.z + abz * t);
     const perp = Math.abs(px * -abUz + pz * abUx);
     if (perp > wOther / 2 + 4) return 0; // endpoint not near this road

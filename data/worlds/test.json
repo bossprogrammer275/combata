@@ -301,6 +301,7 @@
   "glbAssets": [
     {
       "url": "./data/models/assets/ilorin_innovation_hub.glb",
+      "batchStatic": true,
       "name": "Ilorin Innovation Hub",
       "x": -28,
       "z": -55,

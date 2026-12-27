@@ -1,3 +1,4 @@
+import { RenderBudget, setGlassRefraction } from './render-budget.js';
 import { updateVehicleLod } from './vehicle-lod.js';
 import { configureAssets } from './asset-budget.js';
 import { cockpitRange } from './vehicle-cockpit.js';
@@ -37,12 +38,12 @@ const SCENE_URL = './data/worlds/' + currentScene;
 // Cap actual rasterized pixels, including DPR. Dynamic resolution operates
 // inside that budget so even a 4K desktop can use the low-memory settings.
 const GRAPHICS_PROFILES = Object.freeze({
-  'ultra-low': { maxPixels: 518400, minScale: 0.65, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'aces', anisotropy: 1, adaptive: true },
-  low:         { maxPixels: 1048576, minScale: 0.70, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 33.3, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'aces', anisotropy: 2, adaptive: true },
+  'ultra-low': { maxPixels: 518400, minScale: 0.65, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 1000 / 30, shadows: false, shadowSize: 0, shadowExtent: 140, far: 200, toneMapping: 'aces', anisotropy: 1, adaptive: true },
+  low:         { maxPixels: 1048576, minScale: 0.70, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 1000 / 30, shadows: false, shadowSize: 0, shadowExtent: 140, far: 250, toneMapping: 'aces', anisotropy: 2, adaptive: true },
   balanced:    { maxPixels: 1440000, minScale: 0.60, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 1000 / 30, shadows: true, shadowSize: 1024, shadowExtent: 64, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
-  medium:      { maxPixels: 1600000, minScale: 0.75, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 25.0, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
-  high:        { maxPixels: 2560000, minScale: 0.80, maxScale: 1.00, startScale: 1.00, maxDpr: 1.25, targetMs: 20.0, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
-  ultra:       { maxPixels: 3686400, minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 16.7, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
+  medium:      { maxPixels: 1600000, minScale: 0.75, maxScale: 1.00, startScale: 1.00, maxDpr: 1.0, targetMs: 1000 / 30, shadows: true,  shadowSize: 1024, shadowExtent: 190, far: 300, toneMapping: 'aces', anisotropy: 4, adaptive: true },
+  high:        { maxPixels: 2560000, minScale: 0.80, maxScale: 1.00, startScale: 1.00, maxDpr: 1.25, targetMs: 1000 / 30, shadows: true,  shadowSize: 2048, shadowExtent: 220, far: 400, toneMapping: 'aces', anisotropy: 8, adaptive: true },
+  ultra:       { maxPixels: 3686400, minScale: 0.85, maxScale: 1.00, startScale: 1.00, maxDpr: 1.50, targetMs: 1000 / 30, shadows: true,  shadowSize: 4096, shadowExtent: 180, far: 500, toneMapping: 'aces', anisotropy: 16, adaptive: true },
 });
 
 class Game {
@@ -82,6 +83,9 @@ class Game {
     this._frameCount = 0;
     this._resolutionSampleTime = 0;
     this._graphicsCapabilities = this.detectGraphicsCapabilities();
+    // Character preloading starts during module evaluation. Configure before
+    // its first asynchronous response, even on a warm local cache.
+    this.assetBudget = configureAssets(this.resolveGraphicsQuality(this.graphicsQuality), this._graphicsCapabilities.deviceMemory);
     this.hud = new HUD();
     this.audio = new GameAudio(this.profile.data.settings.quality);
     this.achievements = new AchievementSystem(this.profile, this.audio);
@@ -168,7 +172,6 @@ class Game {
     quality = this.resolveGraphicsQuality(quality);
     this.profile.data.settings.quality = quality;
     this.profile.save();
-    this.assetBudget = configureAssets(quality, this._graphicsCapabilities.deviceMemory);
     setLoad(0.25, 'LOADING CITY DATA…');
     let sceneData = null;
     try {
@@ -1549,7 +1552,10 @@ class Game {
       const fps = 1000 * recent.length / recent.reduce((sum, ms) => sum + ms, 0);
       const p95 = recent[Math.ceil(recent.length * 0.95) - 1];
       const { width, height } = this.renderer.domElement;
-      stats.textContent = `${recent.length} recent frame${recent.length === 1 ? '' : 's'} · ${fps.toFixed(1)} FPS · 95th percentile ${p95.toFixed(1)} ms · ${width} × ${height}`;
+      const software = this._graphicsCapabilities.software;
+      const hint = software ? ' · Software rendering detected. Check browser graphics acceleration.' : '';
+      const status = this._shadowFallbackActive ? ' · Shadows paused' : this._effectsPaused ? ' · Reduced effects' : '';
+      stats.textContent = `${recent.length} recent frame${recent.length === 1 ? '' : 's'} · ${fps.toFixed(1)} FPS · 95th percentile ${p95.toFixed(1)} ms · ${width} × ${height}${status}${hint}`;
     }
     const sensOut = document.getElementById('pause-sens-value');
     const volOut = document.getElementById('pause-vol-value');
@@ -1721,6 +1727,9 @@ class Game {
     const dt = Math.min(rawFrameDt, .05);
     this.applyRemoteControllerInput();
     if (this.vehicleSpawnMenuOpen) return;
+    // The pause overlay is HTML. Repaint the frozen backdrop only on resize.
+    if (this.state === 'paused' && !this._needsRepaint) return;
+    this._needsRepaint = false;
     if (this.state === 'playing' && rawFrameDt > 0 && !document.hidden) {
       this._frameHistory[this._frameCount++ % this._frameHistory.length] = rawFrameDt * 1000;
     }
@@ -1994,6 +2003,7 @@ class Game {
     if (!driving && !this.player.skydive) this.input.jump = false;
     this.input.melee = false;
 
+    if (!lastStep) return; // Draw maps and update HUD once per presented frame.
     const spread = (this.weapons.def.spreadHip * (1 - this.weapons.adsT) + this.weapons.def.spreadAds * this.weapons.adsT) * 900 + 8;
     this.hud.setCrosshairSpread(driving ? 0 : (this.weapons.adsT > .7 ? 2 : spread));
     const showCrosshair = !this.player.skydive && !driving && !entering && this.weapons.adsT > 0.3;
@@ -2166,7 +2176,8 @@ class Game {
     const deviceMemory = Number(navigator.deviceMemory) || 0;
     const maxTextureSize = this.renderer.capabilities?.maxTextureSize || 0;
     const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 0;
-    const legacyGpu = /Intel.*HD Graphics 5\d\d|HD Graphics 520|SwiftShader|llvmpipe|Mali-4|Adreno 3\d\d/i.test(rendererName);
+    const software = /SwiftShader|llvmpipe|WARP|Microsoft Basic Render Driver/i.test(rendererName);
+    const legacyGpu = software || /Intel.*HD Graphics 5\d\d|HD Graphics 520|Mali-4|Adreno 3\d\d/i.test(rendererName);
     const modernGpu = /GeForce|RTX|GTX 1[0-9]{3}|Radeon RX|AMD Radeon Pro|Arc A|Apple M[1-9]/i.test(rendererName);
     const webgl2 = !!this.renderer.capabilities?.isWebGL2;
     const ultra = webgl2
@@ -2183,6 +2194,7 @@ class Game {
       maxRenderbufferSize,
       maxAnisotropy: this.renderer.capabilities?.getMaxAnisotropy?.() || 1,
       legacyGpu,
+      software,
       ultra,
     };
     console.info('[Graphics] Capabilities', capabilities);
@@ -2214,7 +2226,8 @@ class Game {
     // One allocation per change. Setting DPR separately first resizes the old
     // drawing buffer, which can briefly allocate two full sets of targets.
     this.renderer.setDrawingBufferSize(renderWidth, renderHeight, dpr);
-    if (this.composer) this.composer.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
+    this._needsRepaint = true;
+    if (this.composer && !this._effectsPaused) this.composer.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     if (this.camera) {
@@ -2251,16 +2264,27 @@ class Game {
       composer.setSize(width, height);
       composer.addPass(new RenderPass(this.scene, this.camera));
 
-      // Ambient occlusion is a soft shading term. Keep its normal, depth
-      // and denoise buffers smaller than the full-resolution color pass.
+      // RenderPass already writes depth. Read it on both sides of the
+      // composer's ping-pong instead of drawing the scene a second time
+      // with a normal override (which also used to repeat shadow draws).
+      for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+        target.depthTexture = new THREE.DepthTexture(width, height);
+      }
       class ScaledAO extends GTAOPass {
         setSize(w, h) {
-          super.setSize(Math.max(1, Math.ceil(w * 0.67)), Math.max(1, Math.ceil(h * 0.67)));
+          super.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+        }
+        render(renderer, write, read) {
+          // setGBuffer with depth alone selects depth-derived normals.
+          this.setGBuffer(read.depthTexture);
+          super.render(renderer, write, read);
         }
       }
       gtao = new ScaledAO(this.scene, this.camera, width, height);
       gtao.output = GTAOPass.OUTPUT.Default;
       gtao.blendIntensity = 0.78;
+      gtao.updatePdMaterial({ samples: 8 });
+      gtao.gtaoRenderTarget.depthBuffer = gtao.pdRenderTarget.depthBuffer = false;
       composer.addPass(gtao);
 
       // Keep bloom subtle: it should lift emissive lights, not wash out the city.
@@ -2270,7 +2294,10 @@ class Game {
         0.32,
         0.92,
       ));
-      composer.addPass(new SMAAPass(width, height));
+      const smaa = new SMAAPass(width, height);
+      // Edge masks and blend weights are normalized [0,1], never HDR.
+      smaa.edgesRT.texture.type = smaa.weightsRT.texture.type = THREE.UnsignedByteType;
+      composer.addPass(smaa);
       composer.addPass(new OutputPass());
 
       this.composer = composer;
@@ -2280,9 +2307,8 @@ class Game {
       if (window.__graphics) window.__graphics.postProcessing = 'GTAO + restrained bloom + SMAA';
       return true;
     } catch (error) {
-      gtao?.dispose?.();
-      composer?.dispose?.();
-      this.composer?.dispose?.();
+      for (const pass of composer?.passes || []) pass.dispose?.();
+      composer?.dispose();
       this.composer = null;
       this.gtaoPass = null;
       console.warn('[Graphics] Ultra post-processing unavailable; using direct renderer.', error);
@@ -2293,44 +2319,49 @@ class Game {
 
   renderFrame(dt = 0) {
     if (this.vehicles) updateVehicleLod(this.vehicles, this.camera, this.graphicsQuality);
-    // Reuse the near-field shadow map between refreshes. Vehicle and
-    // character animation still advance on every gameplay frame.
+    // Mark the sun once per refresh, even when more than one render
+    // pass runs. Animation and gameplay still run on every frame.
     const shadow = this.world?.sun?.shadow;
-    if (this.graphicsQuality === 'balanced' && shadow && this.world.sun.castShadow) {
-      this._shadowElapsed = (this._shadowElapsed || 0) + dt;
-      if (!shadow.map || this._shadowElapsed >= 1 / 15) {
+    if (shadow && this.world.sun.castShadow) {
+      const interval = this.graphicsQuality === 'balanced' || this._effectsPaused ? 1 / 15 : 1 / 30;
+      this._shadowElapsed += dt;
+      if (!shadow.map || this._shadowElapsed + 0.0001 >= interval) {
         shadow.needsUpdate = true;
         this._shadowElapsed = 0;
       }
     }
-    if (this.composer) this.composer.render(Math.min(Math.max(Number(dt) || 0, 0), 0.1));
+    if (this.composer && !this._effectsPaused) this.composer.render(Math.min(Math.max(Number(dt) || 0, 0), 0.1));
     else this.renderer.render(this.scene, this.camera);
   }
 
   _updateDynamicResolution(frameDt) {
     const profile = this.graphicsProfile;
     if (!profile?.adaptive || this.state !== 'playing') return;
-    // Do not use the simulation's 50 ms clamp. A 1 FPS frame must register as 1000 ms.
+    // Adapt on wall time, independently of the simulation step cap.
     const elapsed = Math.min(Math.max(Number(frameDt) || 0, 0), 1.5);
     if (elapsed <= 0 || document.hidden) return;
-    // Ignore one isolated load hitch, but react to repeated stalls.
-    this._stallFrames = elapsed > 0.5 ? (this._stallFrames || 0) + 1 : 0;
-    if (this._stallFrames === 1) return;
-    const frameMs = elapsed * 1000;
+    // A stalled GPU can alternate long stalls and short callbacks.
+    // Count those stalls even when they are not on consecutive frames.
+    // RenderBudget requires several slow frames before changing effects.
+    const frameMs = Math.min(elapsed * 1000, 250);
     this._frameTimeEMA += (frameMs - this._frameTimeEMA) * 0.12;
-    this._resolutionSampleTime += elapsed;
-    this._updateAdaptiveShadowFallback(elapsed, profile);
+    this._resolutionSampleTime += Math.min(elapsed, 0.5);
+    if (profile.shadows && this._renderBudget.update(elapsed, this._frameTimeEMA)) {
+      this._applyRenderBudget();
+      this._resolutionSampleTime = this._slowWindows = this._fastWindows = 0;
+      return;
+    }
     const balanced = this.graphicsQuality === 'balanced';
     if (this._resolutionSampleTime < (balanced ? 0.5 : 1)) return;
     this._resolutionSampleTime = 0;
-    const slow = this._frameTimeEMA > profile.targetMs * (balanced ? 1.03 : 1.15);
+    const slow = this._frameTimeEMA > profile.targetMs * 1.04;
     const fast = this._frameTimeEMA < profile.targetMs * 0.8;
     // Require sustained overload/recovery before touching resolution. A single
     // bad second (streaming a chunk, a grenade) must not change the image.
     this._slowWindows = slow ? (this._slowWindows || 0) + 1 : 0;
     this._fastWindows = fast ? (this._fastWindows || 0) + 1 : 0;
     let nextScale = this.renderScale;
-    if (this._slowWindows >= 2) { nextScale -= balanced && this._frameTimeEMA > 45 ? 0.10 : 0.05; this._slowWindows = 0; }
+    if (this._slowWindows >= 2) { nextScale -= this._frameTimeEMA > 45 ? 0.10 : 0.05; this._slowWindows = 0; }
     else if (this._fastWindows >= 5) { nextScale += 0.025; this._fastWindows = 0; }
     const minScale = this._adaptiveMinScale ?? profile.minScale;
     nextScale = THREE.MathUtils.clamp(Math.round(nextScale * 1000) / 1000, minScale, profile.maxScale);
@@ -2345,47 +2376,44 @@ class Game {
     }
   }
 
-  _setShadowFallback(enabled) {
-    const next = !!enabled;
-    if (next === !!this._shadowFallbackActive) return;
-    this._shadowFallbackActive = next;
-    const shadowsEnabled = !!this.graphicsProfile?.shadows && !next;
-    if (this.renderer) this.renderer.shadowMap.enabled = shadowsEnabled;
-    if (this.world?.sun) {
-      this.world.sun.castShadow = shadowsEnabled;
-      this.world.sun.shadow.map?.dispose();
-      this.world.sun.shadow.map = null;
-      this.world.sun.shadow.needsUpdate = true;
+  _applyRenderBudget() {
+    const level = this._renderBudget.level;
+    const reduced = level > 0;
+    const profile = this.graphicsProfile;
+    if (this._effectsPaused !== reduced) {
+      this._effectsPaused = reduced;
+      if (this.assetBudget.refraction) {
+        this.scene.userData.reduceGlass = reduced;
+        setGlassRefraction(this.scene, !reduced);
+      }
+      if (this.composer) {
+        const { width, height } = this.renderer.domElement;
+        // Shrinking the inactive targets releases their large GPU allocations
+        // without tearing down the passes, shaders and SMAA lookup textures.
+        if (reduced) this.composer.setSize(32, 32);
+        else this.composer.setSize(width, height);
+        window.__graphics.postProcessing = reduced ? 'paused' : 'GTAO + restrained bloom + SMAA';
+      }
     }
-    this._shadowOverloadTime = 0;
-    this._shadowRecoveryTime = 0;
-    console.info(next
-      ? '[Graphics] Paused real-time shadows after sustained frame overload.'
-      : '[Graphics] Restored real-time shadows after sustained recovery.');
-    if (window.__graphics) window.__graphics.shadowFallback = next;
-  }
-
-  _updateAdaptiveShadowFallback(elapsed, profile) {
-    const memoryLimited = (this._graphicsCapabilities?.deviceMemory || 0) > 0
-      && this._graphicsCapabilities.deviceMemory <= 4;
-    const balanced = this.graphicsQuality === 'balanced';
-    const lowEnd = balanced || !!this._graphicsCapabilities?.legacyGpu || memoryLimited;
-    if (!lowEnd || !profile?.shadows || this.state !== 'playing') {
-      this._shadowOverloadTime = 0;
-      this._shadowRecoveryTime = 0;
-      return;
+    this._shadowFallbackActive = level === 2;
+    const sun = this.world?.sun;
+    if (sun) {
+      this.renderer.shadowMap.enabled = sun.castShadow = profile.shadows && !this._shadowFallbackActive;
+      const size = reduced ? Math.min(1024, profile.shadowSize) : profile.shadowSize;
+      const extent = reduced ? Math.min(64, profile.shadowExtent) : profile.shadowExtent;
+      const shadow = sun.shadow;
+      if (!sun.castShadow || size !== shadow.mapSize.x) {
+        shadow.map?.dispose();
+        shadow.map = null;
+        shadow.mapSize.setScalar(size);
+      }
+      Object.assign(shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent });
+      shadow.camera.updateProjectionMatrix();
+      shadow.needsUpdate = true;
+      this._shadowElapsed = 0;
     }
-    if (!this._shadowFallbackActive) {
-      if (this._frameTimeEMA > (balanced ? 36 : Math.max(40, profile.targetMs * 1.6))) {
-        this._shadowOverloadTime = (this._shadowOverloadTime || 0) + elapsed;
-        if (this._shadowOverloadTime >= 1.25) this._setShadowFallback(true);
-      } else this._shadowOverloadTime = 0;
-      return;
-    }
-    if (this._frameTimeEMA < profile.targetMs * (balanced ? 0.75 : 1.12)) {
-      this._shadowRecoveryTime = (this._shadowRecoveryTime || 0) + elapsed;
-      if (this._shadowRecoveryTime >= 8) this._setShadowFallback(false);
-    } else this._shadowRecoveryTime = 0;
+    window.__graphics.shadowFallback = this._shadowFallbackActive;
+    window.__graphics.effectsPaused = reduced;
   }
 
   setupRenderer() {
@@ -2415,6 +2443,8 @@ class Game {
       console.warn('[Renderer] WebGL context lost; waiting for browser restoration.');
     }, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this._needsRepaint = true;
+      if (this.world?.sun) this.world.sun.shadow.needsUpdate = true;
       console.info('[Renderer] WebGL context restored.');
     }, false);
     document.getElementById('app').appendChild(this.renderer.domElement);
@@ -2439,7 +2469,7 @@ class Game {
           maxScale: 1.00,
           startScale: 1.00,
           maxDpr: 1.0,
-          targetMs: 33.3,
+          targetMs: 1000 / 30,
           shadowSize: 1024,
           shadowExtent: 160,
           anisotropy: 4,
@@ -2450,8 +2480,9 @@ class Game {
     // Keep selected visual quality; legacy/4 GB devices can scale down on measured overload.
     this._adaptiveMinScale = profile.minScale;
     this._shadowFallbackActive = false;
-    this._shadowOverloadTime = 0;
-    this._shadowRecoveryTime = 0;
+    this._renderBudget = new RenderBudget();
+    this._effectsPaused = false;
+    this._shadowElapsed = 0;
     this._slowWindows = 0;
     this._fastWindows = 0;
     this.profile.data.settings.quality = q;
@@ -2481,7 +2512,7 @@ class Game {
 
     if (this.world?.sun) {
       this.world.sun.castShadow = profile.shadows;
-      this.world.sun.shadow.autoUpdate = q !== 'balanced';
+      this.world.sun.shadow.autoUpdate = false;
       this.world.sun.shadow.needsUpdate = true;
       if (profile.shadows) {
         this.world.sun.shadow.mapSize.setScalar(profile.shadowSize);
@@ -2522,10 +2553,17 @@ class Game {
       adaptiveMinScale: this._adaptiveMinScale,
       frameTimeMs: this._frameTimeEMA,
       shadowFallback: !!this._shadowFallbackActive,
+      effectsPaused: false,
       assetBudget: this.assetBudget,
       rendererInfo: this.renderer.info,
       postProcessing: this.composer ? 'GTAO + restrained bloom + SMAA' : 'direct renderer',
     };
+    // With CPU rasterization the 4 GB preset otherwise compiles every
+    // material twice in the first seconds. Let headroom restore shadows.
+    if (q === 'balanced' && this._graphicsCapabilities.software) {
+      this._renderBudget.level = 2;
+      this._applyRenderBudget();
+    }
   }
 }
 
